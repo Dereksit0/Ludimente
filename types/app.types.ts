@@ -22,7 +22,7 @@ export type PacienteConRelaciones = Paciente & {
 };
 
 export type CitaConRelaciones = Cita & {
-  paciente: Pick<Paciente, "id" | "nombre" | "apellido_paterno" | "numero_expediente">;
+  paciente: Pick<Paciente, "id" | "nombre" | "apellido_paterno" | "numero_expediente"> | null;
   psicologo: Pick<Perfil, "id" | "full_name" | "color_agenda">;
 };
 

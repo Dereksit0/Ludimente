@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
 import { useForm } from "react-hook-form";
@@ -46,6 +48,13 @@ export function CitaForm({
       (p.estatus !== "alta" && p.estatus !== "inactivo"),
   );
 
+  // Modo "sin paciente registrado": para entrevistas u otras citas de
+  // alguien que todavía no tiene expediente. Solo aplica cuando el
+  // formulario no viene fijo a un paciente (abierto desde su expediente).
+  const [sinPaciente, setSinPaciente] = useState(
+    !pacienteFijo && !inicial?.paciente_id && Boolean(inicial?.contacto_nombre),
+  );
+
   const {
     register,
     handleSubmit,
@@ -57,6 +66,7 @@ export function CitaForm({
     resolver: zodResolver(citaSchema),
     defaultValues: {
       paciente_id: pacienteFijo ?? inicial?.paciente_id ?? "",
+      contacto_nombre: inicial?.contacto_nombre ?? "",
       psicologo_id: inicial?.psicologo_id ?? "",
       fecha: inicial?.fecha ?? "",
       hora: inicial?.hora ?? "09:00",
@@ -66,6 +76,15 @@ export function CitaForm({
       notas_previas: inicial?.notas_previas ?? "",
     },
   });
+
+  function alternarSinPaciente(activo: boolean) {
+    setSinPaciente(activo);
+    if (activo) {
+      setValue("paciente_id", "", { shouldValidate: true });
+    } else {
+      setValue("contacto_nombre", "", { shouldValidate: true });
+    }
+  }
 
   const { limpiar } = useFormDraft({
     clave: `draft:cita:${pacienteFijo ?? inicial?.paciente_id ?? "sin-paciente"}:${citaId ?? "nueva"}`,
@@ -82,6 +101,29 @@ export function CitaForm({
   return (
     <form onSubmit={handleSubmit(submit)} className="space-y-4">
       {!pacienteFijo && (
+        <div className="flex items-center gap-1 rounded-xl bg-luda-fondo p-1 text-xs font-semibold">
+          <button
+            type="button"
+            onClick={() => alternarSinPaciente(false)}
+            className={`flex-1 rounded-lg px-2 py-1.5 transition-colors ${
+              !sinPaciente ? "bg-white text-luda-lila-dark shadow-sm" : "text-luda-gris-light"
+            }`}
+          >
+            Paciente registrado
+          </button>
+          <button
+            type="button"
+            onClick={() => alternarSinPaciente(true)}
+            className={`flex-1 rounded-lg px-2 py-1.5 transition-colors ${
+              sinPaciente ? "bg-white text-luda-lila-dark shadow-sm" : "text-luda-gris-light"
+            }`}
+          >
+            Sin registrar (entrevista)
+          </button>
+        </div>
+      )}
+
+      {!pacienteFijo && !sinPaciente && (
         <Campo label="Paciente" requerido error={errors.paciente_id?.message}>
           <Select {...register("paciente_id")}>
             <option value="">Selecciona…</option>
@@ -91,6 +133,18 @@ export function CitaForm({
               </option>
             ))}
           </Select>
+        </Campo>
+      )}
+      {!pacienteFijo && sinPaciente && (
+        <Campo
+          label="Nombre de la persona"
+          requerido
+          error={errors.contacto_nombre?.message}
+        >
+          <Input
+            {...register("contacto_nombre")}
+            placeholder="Nombre completo (aún sin expediente)"
+          />
         </Campo>
       )}
       {pacienteFijo && (

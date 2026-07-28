@@ -80,17 +80,21 @@ async function verificarSolape(
 }
 
 async function resolverRelaciones(
-  citas: { paciente_id: string; psicologo_id: string }[],
+  citas: { paciente_id: string | null; psicologo_id: string }[],
 ) {
   const supabase = createClient();
-  const pacIds = [...new Set(citas.map((c) => c.paciente_id))];
+  const pacIds = [
+    ...new Set(citas.map((c) => c.paciente_id).filter((id): id is string => Boolean(id))),
+  ];
   const psiIds = [...new Set(citas.map((c) => c.psicologo_id))];
 
   const [{ data: pacientes }, { data: perfiles }] = await Promise.all([
-    supabase
-      .from("pacientes")
-      .select("id, nombre, apellido_paterno, numero_expediente")
-      .in("id", pacIds),
+    pacIds.length > 0
+      ? supabase
+          .from("pacientes")
+          .select("id, nombre, apellido_paterno, numero_expediente")
+          .in("id", pacIds)
+      : Promise.resolve({ data: [] }),
     supabase.from("profiles").select("id, full_name, color_agenda").in("id", psiIds),
   ]);
 
@@ -120,7 +124,7 @@ export function useCitasRango(desde: string, hasta: string) {
       const { pacMap, psiMap } = await resolverRelaciones(citas ?? []);
       return (citas ?? []).map((c) => ({
         ...c,
-        paciente: pacMap.get(c.paciente_id)!,
+        paciente: c.paciente_id ? (pacMap.get(c.paciente_id) ?? null) : null,
         psicologo: psiMap.get(c.psicologo_id)!,
       })) as CitaConRelaciones[];
     },
@@ -144,7 +148,7 @@ export function useCitasPaciente(pacienteId: string) {
       const { pacMap, psiMap } = await resolverRelaciones(citas ?? []);
       return (citas ?? []).map((c) => ({
         ...c,
-        paciente: pacMap.get(c.paciente_id)!,
+        paciente: c.paciente_id ? (pacMap.get(c.paciente_id) ?? null) : null,
         psicologo: psiMap.get(c.psicologo_id)!,
       })) as CitaConRelaciones[];
     },
@@ -153,6 +157,15 @@ export function useCitasPaciente(pacienteId: string) {
 
 function invalidar(qc: ReturnType<typeof useQueryClient>) {
   void qc.invalidateQueries({ queryKey: citasKeys.all });
+}
+
+/** Normaliza paciente_id/contacto_nombre: si hay paciente, no se guarda el contacto. */
+function normalizarPacienteContacto(input: CitaInput) {
+  const pacienteId = input.paciente_id || null;
+  return {
+    paciente_id: pacienteId,
+    contacto_nombre: pacienteId ? null : input.contacto_nombre?.trim() || null,
+  };
 }
 
 export function useCrearCita() {
@@ -169,6 +182,7 @@ export function useCrearCita() {
       } = await supabase.auth.getUser();
       const { error } = await supabase.from("citas").insert({
         ...resto,
+        ...normalizarPacienteContacto(input),
         notas_previas: notas_previas || null,
         created_by: user?.id ?? null,
         ...rango,
@@ -198,6 +212,7 @@ export function useActualizarCita() {
         .from("citas")
         .update({
           ...resto,
+          ...normalizarPacienteContacto(input),
           notas_previas: notas_previas || null,
           ...rango,
         })
@@ -281,7 +296,7 @@ export function useReagendarCita() {
       const { data: original, error: errOriginal } = await supabase
         .from("citas")
         .select(
-          "paciente_id, psicologo_id, tipo, modalidad, estatus, notas_previas",
+          "paciente_id, contacto_nombre, contacto_telefono, psicologo_id, tipo, modalidad, estatus, notas_previas",
         )
         .eq("id", id)
         .single();
@@ -293,6 +308,8 @@ export function useReagendarCita() {
 
       const { error: errNueva } = await supabase.from("citas").insert({
         paciente_id: original.paciente_id,
+        contacto_nombre: original.contacto_nombre,
+        contacto_telefono: original.contacto_telefono,
         psicologo_id: original.psicologo_id,
         tipo: original.tipo,
         modalidad: original.modalidad,
@@ -327,7 +344,7 @@ export function useCompletarCita() {
       concepto,
     }: {
       citaId: string;
-      pacienteId: string;
+      pacienteId: string | null;
       concepto: string;
     }): Promise<void> => {
       const supabase = createClient();
@@ -336,6 +353,10 @@ export function useCompletarCita() {
         .update({ estatus: "completada" })
         .eq("id", citaId);
       if (e1) throw e1;
+
+      // Sin paciente ligado no hay a quién cobrarle (p. ej. entrevista sin
+      // registrar); se completa la cita y ya, sin intentar generar el cobro.
+      if (!pacienteId) return;
 
       // El cobro se genera vía función SECURITY DEFINER: `pagos` es solo-admin
       // por RLS, pero el equipo clínico puede disparar el cobro del sistema.

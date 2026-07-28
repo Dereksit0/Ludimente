@@ -140,7 +140,7 @@ export function useReportes(filtros: FiltrosReportes = {}) {
       let horasAgendadas = 0;
       for (const c of citas) {
         citaEstatusCount[c.estatus] = (citaEstatusCount[c.estatus] ?? 0) + 1;
-        if (c.estatus === "no_asistio")
+        if (c.estatus === "no_asistio" && c.paciente_id)
           ausentismo[c.paciente_id] = (ausentismo[c.paciente_id] ?? 0) + 1;
         if (c.estatus !== "cancelada" && c.estatus !== "no_asistio") {
           horasAgendadas +=

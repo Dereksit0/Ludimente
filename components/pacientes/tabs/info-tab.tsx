@@ -28,8 +28,43 @@ export function InfoTab({ paciente }: { paciente: PacienteDetalle }) {
     }
   }
 
+  async function guardarNombre(campo: "nombre" | "apellido_paterno", valor: string) {
+    if (!valor.trim()) {
+      toast.error("Este campo no puede quedar vacío.");
+      return;
+    }
+    await guardar({ [campo]: valor.trim() });
+  }
+
   return (
     <div className="mx-auto max-w-5xl space-y-6">
+      {/* Nombre */}
+      <LudaCard>
+        <LudaCardHeader>
+          <LudaCardTitle>Nombre</LudaCardTitle>
+        </LudaCardHeader>
+        <LudaCardContent className="grid grid-cols-1 gap-5 sm:grid-cols-3">
+          <CampoEditable
+            soloLectura={soloLectura}
+            label="Nombre(s)"
+            valor={paciente.nombre}
+            onGuardar={(v) => guardarNombre("nombre", v)}
+          />
+          <CampoEditable
+            soloLectura={soloLectura}
+            label="Apellido paterno"
+            valor={paciente.apellido_paterno}
+            onGuardar={(v) => guardarNombre("apellido_paterno", v)}
+          />
+          <CampoEditable
+            soloLectura={soloLectura}
+            label="Apellido materno"
+            valor={paciente.apellido_materno}
+            onGuardar={(v) => guardar({ apellido_materno: v || null })}
+          />
+        </LudaCardContent>
+      </LudaCard>
+
       {/* Asignación rápida */}
       <LudaCard>
         <LudaCardHeader>

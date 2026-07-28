@@ -78,7 +78,7 @@ export default async function DashboardPage() {
       ),
     supabase
       .from("citas")
-      .select("id, paciente_id, fecha_inicio, estatus")
+      .select("id, paciente_id, contacto_nombre, fecha_inicio, estatus")
       .gte("fecha_inicio", hoyInicio.toISOString())
       .lte("fecha_inicio", hoyFin.toISOString())
       .order("fecha_inicio", { ascending: true }),
@@ -303,12 +303,18 @@ export default async function DashboardPage() {
                     <Clock className="h-3.5 w-3.5" />
                     {format(new Date(c.fecha_inicio), "HH:mm")}
                   </span>
-                  <Link
-                    href={`/pacientes/${c.paciente_id}`}
-                    className="min-w-0 flex-1 truncate text-sm text-luda-gris hover:text-luda-lila-dark"
-                  >
-                    {refMap.get(c.paciente_id) ?? "Paciente"}
-                  </Link>
+                  {c.paciente_id ? (
+                    <Link
+                      href={`/pacientes/${c.paciente_id}`}
+                      className="min-w-0 flex-1 truncate text-sm text-luda-gris hover:text-luda-lila-dark"
+                    >
+                      {refMap.get(c.paciente_id) ?? "Paciente"}
+                    </Link>
+                  ) : (
+                    <span className="min-w-0 flex-1 truncate text-sm text-luda-gris-light">
+                      {c.contacto_nombre || "Sin registrar"}
+                    </span>
+                  )}
                   <span className="shrink-0 rounded-full bg-luda-lila-light px-2 py-0.5 text-[11px] font-semibold text-luda-lila-dark">
                     {ESTATUS_CITA_LABEL[c.estatus]}
                   </span>

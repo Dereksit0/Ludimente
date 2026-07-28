@@ -363,7 +363,9 @@ export interface Database {
       citas: {
         Row: {
           id: string;
-          paciente_id: string;
+          paciente_id: string | null;
+          contacto_nombre: string | null;
+          contacto_telefono: string | null;
           psicologo_id: string;
           fecha_inicio: string;
           fecha_fin: string;
@@ -381,7 +383,9 @@ export interface Database {
         } & Timestamps;
         Insert: {
           id?: string;
-          paciente_id: string;
+          paciente_id?: string | null;
+          contacto_nombre?: string | null;
+          contacto_telefono?: string | null;
           psicologo_id: string;
           fecha_inicio: string;
           fecha_fin: string;

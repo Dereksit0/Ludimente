@@ -63,11 +63,18 @@ function horaDe(valor: string | null | undefined, fallback: number): number {
   return Number.isFinite(h) ? h : fallback;
 }
 
+/** Nombre para mostrar: el del paciente si está registrado, si no el de contacto. */
+function nombreCita(c: CitaConRelaciones): string {
+  if (c.paciente) return `${c.paciente.nombre} ${c.paciente.apellido_paterno}`;
+  return c.contacto_nombre || "Sin paciente";
+}
+
 function citaAInput(c: CitaConRelaciones): Partial<CitaInput> {
   const ini = new Date(c.fecha_inicio);
   const fin = new Date(c.fecha_fin);
   return {
-    paciente_id: c.paciente_id,
+    paciente_id: c.paciente_id ?? "",
+    contacto_nombre: c.contacto_nombre ?? "",
     psicologo_id: c.psicologo_id,
     fecha: format(ini, "yyyy-MM-dd"),
     hora: format(ini, "HH:mm"),
@@ -320,8 +327,13 @@ export function AgendaCliente() {
         concepto: TIPO_CITA_LABEL[c.tipo] ?? "Sesión",
       });
       setDetalle(null);
-      setNotaPara(c);
-      toast.success("Cita completada. Se generó un cobro pendiente.");
+      // Sin paciente registrado no hay expediente al cual ligar una nota clínica.
+      if (c.paciente_id) {
+        setNotaPara(c);
+        toast.success("Cita completada. Se generó un cobro pendiente.");
+      } else {
+        toast.success("Cita completada.");
+      }
     } catch (e) {
       toast.error(errMsg(e, "No se pudo completar la cita"));
     }
@@ -470,7 +482,12 @@ export function AgendaCliente() {
           <div className="space-y-4">
             <div>
               <p className="font-bold text-luda-gris">
-                {detalle.paciente?.nombre} {detalle.paciente?.apellido_paterno}
+                {nombreCita(detalle)}
+                {!detalle.paciente && (
+                  <span className="ml-1.5 rounded-full bg-luda-lila-light px-2 py-0.5 text-[10px] font-semibold text-luda-lila-dark">
+                    Sin registrar
+                  </span>
+                )}
               </p>
               <p className="text-sm text-luda-gris-light">
                 {TIPO_CITA_LABEL[detalle.tipo] ?? detalle.tipo} · {detalle.modalidad}
@@ -522,7 +539,7 @@ export function AgendaCliente() {
               )}
               {(detalle.estatus === "programada" || detalle.estatus === "confirmada") && (
                 <Button size="sm" variant="outline" onClick={() => completarYcobrar(detalle)}>
-                  Completar y cobrar
+                  {detalle.paciente_id ? "Completar y cobrar" : "Completar"}
                 </Button>
               )}
               {(detalle.estatus === "programada" || detalle.estatus === "confirmada") && (
@@ -619,7 +636,7 @@ export function AgendaCliente() {
       >
         {notaPara && (
           <SesionForm
-            pacienteId={notaPara.paciente_id}
+            pacienteId={notaPara.paciente_id ?? ""}
             psicologoSugerido={notaPara.psicologo_id}
             citaId={notaPara.id}
             inicial={{ fecha_sesion: format(new Date(notaPara.fecha_inicio), "yyyy-MM-dd") }}
@@ -781,7 +798,7 @@ function RejillaHoraria({
                           {c.modalidad === "videollamada" && <Video className="h-2.5 w-2.5" />}
                         </p>
                         <p className="truncate text-[11px] font-semibold text-luda-gris">
-                          {c.paciente?.nombre} {c.paciente?.apellido_paterno}
+                          {nombreCita(c)}
                         </p>
                       </button>
                     );
@@ -834,7 +851,7 @@ function VistaLista({
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-semibold text-luda-gris">
-                      {c.paciente?.nombre} {c.paciente?.apellido_paterno}
+                      {nombreCita(c)}
                     </span>
                     <span className="block truncate text-xs text-luda-gris-light">
                       {TIPO_CITA_LABEL[c.tipo] ?? c.tipo} · {c.psicologo?.full_name}
