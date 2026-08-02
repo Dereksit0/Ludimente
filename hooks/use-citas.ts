@@ -159,12 +159,13 @@ function invalidar(qc: ReturnType<typeof useQueryClient>) {
   void qc.invalidateQueries({ queryKey: citasKeys.all });
 }
 
-/** Normaliza paciente_id/contacto_nombre: si hay paciente, no se guarda el contacto. */
+/** Normaliza paciente_id/contacto: si hay paciente, no se guardan los datos sueltos. */
 function normalizarPacienteContacto(input: CitaInput) {
   const pacienteId = input.paciente_id || null;
   return {
     paciente_id: pacienteId,
     contacto_nombre: pacienteId ? null : input.contacto_nombre?.trim() || null,
+    contacto_telefono: pacienteId ? null : input.contacto_telefono?.trim() || null,
   };
 }
 

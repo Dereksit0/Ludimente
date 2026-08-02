@@ -67,6 +67,7 @@ export function CitaForm({
     defaultValues: {
       paciente_id: pacienteFijo ?? inicial?.paciente_id ?? "",
       contacto_nombre: inicial?.contacto_nombre ?? "",
+      contacto_telefono: inicial?.contacto_telefono ?? "",
       psicologo_id: inicial?.psicologo_id ?? "",
       fecha: inicial?.fecha ?? "",
       hora: inicial?.hora ?? "09:00",
@@ -83,6 +84,7 @@ export function CitaForm({
       setValue("paciente_id", "", { shouldValidate: true });
     } else {
       setValue("contacto_nombre", "", { shouldValidate: true });
+      setValue("contacto_telefono", "", { shouldValidate: true });
     }
   }
 
@@ -136,16 +138,28 @@ export function CitaForm({
         </Campo>
       )}
       {!pacienteFijo && sinPaciente && (
-        <Campo
-          label="Nombre de la persona"
-          requerido
-          error={errors.contacto_nombre?.message}
-        >
-          <Input
-            {...register("contacto_nombre")}
-            placeholder="Nombre completo (aún sin expediente)"
-          />
-        </Campo>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <Campo
+            label="Nombre de la persona"
+            requerido
+            error={errors.contacto_nombre?.message}
+          >
+            <Input
+              {...register("contacto_nombre")}
+              placeholder="Nombre completo (aún sin expediente)"
+            />
+          </Campo>
+          <Campo
+            label="Teléfono de contacto"
+            error={errors.contacto_telefono?.message}
+          >
+            <Input
+              type="tel"
+              {...register("contacto_telefono")}
+              placeholder="222 123 4567"
+            />
+          </Campo>
+        </div>
       )}
       {pacienteFijo && (
         <input type="hidden" {...register("paciente_id")} value={pacienteFijo} />

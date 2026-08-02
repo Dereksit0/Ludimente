@@ -75,6 +75,7 @@ function citaAInput(c: CitaConRelaciones): Partial<CitaInput> {
   return {
     paciente_id: c.paciente_id ?? "",
     contacto_nombre: c.contacto_nombre ?? "",
+    contacto_telefono: c.contacto_telefono ?? "",
     psicologo_id: c.psicologo_id,
     fecha: format(ini, "yyyy-MM-dd"),
     hora: format(ini, "HH:mm"),

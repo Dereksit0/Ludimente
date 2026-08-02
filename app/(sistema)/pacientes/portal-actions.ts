@@ -17,18 +17,20 @@ async function requiereStaff() {
   return { id: user.id, esAdmin: rol === "admin" };
 }
 
-/** El admin accede a todos; un terapeuta solo a sus pacientes. */
+/**
+ * El expediente es compartido por todo el equipo clínico (migración 039),
+ * así que cualquier admin o terapeuta gestiona el portal de cualquier
+ * paciente; solo se valida que el paciente exista.
+ */
 async function requierePaciente(pacienteId: string) {
-  const { id, esAdmin } = await requiereStaff();
-  if (esAdmin) return;
+  await requiereStaff();
   const db = createAdminClient();
   const { data } = await db
     .from("pacientes")
     .select("id")
     .eq("id", pacienteId)
-    .or(`psicologo_asignado_id.eq.${id},created_by.eq.${id}`)
     .maybeSingle();
-  if (!data) throw new Error("No autorizado para este paciente");
+  if (!data) throw new Error("No se encontró el paciente");
 }
 
 export interface AccesoPortal {

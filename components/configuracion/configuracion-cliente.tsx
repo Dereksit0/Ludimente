@@ -1,14 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
-import { Loader2, Pencil, UserPlus } from "lucide-react";
+import { Loader2, Pencil } from "lucide-react";
 import { toast } from "sonner";
 
 import { useAuditoria } from "@/hooks/use-auditoria";
-import { useConfirm } from "@/components/ui/confirm-dialog";
 import {
   useActualizarPaquete,
   useCatalogoPaquetes,
@@ -21,13 +20,7 @@ import { descargarCSV } from "@/lib/csv";
 import { TIPO_CITA_OPCIONES } from "@/lib/catalogos";
 import type { TipoCita } from "@/types/database.types";
 
-import {
-  cambiarActivoUsuario,
-  cambiarRolUsuario,
-  crearUsuario,
-  listarUsuarios,
-  type UsuarioEquipo,
-} from "@/app/(sistema)/configuracion/usuarios-actions";
+import { UsuariosPanel } from "@/components/configuracion/usuarios-panel";
 import { Campo } from "@/components/pacientes/form-nuevo-paciente/campo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -38,10 +31,6 @@ import {
   useConfiguracion,
   useGuardarConfiguracion,
 } from "@/hooks/use-configuracion";
-import { ROL_LABEL } from "@/types/app.types";
-import type { Rol } from "@/types/database.types";
-
-const ROLES: Rol[] = ["admin", "psicologo", "recepcionista"];
 
 function ConsultorioTab() {
   const { data: config, isLoading } = useConfiguracion();
@@ -137,175 +126,6 @@ function ConsultorioTab() {
         )}
       </Button>
     </form>
-  );
-}
-
-function UsuariosTab() {
-  const [usuarios, setUsuarios] = useState<UsuarioEquipo[]>([]);
-  const [cargando, setCargando] = useState(true);
-  const [creando, setCreando] = useState(false);
-  const [propioId, setPropioId] = useState<string | null>(null);
-  const confirmar = useConfirm();
-
-  async function refrescar() {
-    setUsuarios(await listarUsuarios());
-    setCargando(false);
-  }
-  useEffect(() => {
-    refrescar();
-    createClient()
-      .auth.getUser()
-      .then(({ data }) => setPropioId(data.user?.id ?? null));
-  }, []);
-
-  async function onCrear(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const form = e.currentTarget;
-    const fd = new FormData(form);
-    setCreando(true);
-    const res = await crearUsuario({
-      usuario: String(fd.get("usuario") ?? ""),
-      full_name: String(fd.get("full_name") ?? ""),
-      role: String(fd.get("role") ?? "psicologo") as Rol,
-      password: String(fd.get("password") ?? ""),
-      especialidad: String(fd.get("especialidad") ?? "") || undefined,
-    });
-    setCreando(false);
-    if (res.error) {
-      toast.error(res.error);
-      return;
-    }
-    toast.success("Usuario creado");
-    form.reset();
-    await refrescar();
-  }
-
-  async function toggleActivo(u: UsuarioEquipo) {
-    const ok = await confirmar({
-      titulo: u.activo ? "Desactivar usuario" : "Activar usuario",
-      mensaje: u.activo
-        ? `${u.full_name} perderá acceso al sistema de inmediato.`
-        : `${u.full_name} podrá volver a iniciar sesión.`,
-      confirmar: u.activo ? "Desactivar" : "Activar",
-      peligro: u.activo,
-    });
-    if (!ok) return;
-    const res = await cambiarActivoUsuario(u.id, !u.activo);
-    if (res.error) {
-      toast.error(res.error);
-      return;
-    }
-    await refrescar();
-    toast.success(u.activo ? "Usuario desactivado" : "Usuario activado");
-  }
-
-  async function cambiarRol(u: UsuarioEquipo, role: Rol) {
-    const ok = await confirmar({
-      titulo: "Cambiar rol",
-      mensaje: `${u.full_name} pasará de ${ROL_LABEL[u.role]} a ${ROL_LABEL[role]}.`,
-      confirmar: "Cambiar rol",
-    });
-    if (!ok) return;
-    const res = await cambiarRolUsuario(u.id, role);
-    if (res.error) {
-      toast.error(res.error);
-      return;
-    }
-    await refrescar();
-    toast.success("Rol actualizado");
-  }
-
-  return (
-    <div className="space-y-6">
-      <LudaCard className="space-y-4 p-5">
-        <h3 className="flex items-center gap-2 font-bold text-luda-gris">
-          <UserPlus className="h-4 w-4" /> Nuevo usuario
-        </h3>
-        <form onSubmit={onCrear} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Campo label="Nombre completo" requerido>
-            <Input name="full_name" required />
-          </Campo>
-          <Campo label="Usuario (ID de acceso)" requerido>
-            <Input name="usuario" required autoCapitalize="none" />
-          </Campo>
-          <Campo label="Rol" requerido>
-            <Select name="role" defaultValue="psicologo">
-              {ROLES.map((r) => (
-                <option key={r} value={r}>
-                  {ROL_LABEL[r]}
-                </option>
-              ))}
-            </Select>
-          </Campo>
-          <Campo label="Especialidad">
-            <Input name="especialidad" />
-          </Campo>
-          <Campo label="Contraseña temporal" requerido>
-            <Input name="password" type="text" required minLength={8} />
-          </Campo>
-          <div className="flex items-end">
-            <Button type="submit" disabled={creando}>
-              {creando ? (
-                <>
-                  <Loader2 className="animate-spin" /> Creando…
-                </>
-              ) : (
-                "Crear usuario"
-              )}
-            </Button>
-          </div>
-        </form>
-      </LudaCard>
-
-      <div className="space-y-2">
-        {cargando && <p className="text-sm text-luda-gris-light">Cargando…</p>}
-        {usuarios.map((u) => (
-          <LudaCard key={u.id} className="flex flex-wrap items-center gap-3 p-4">
-            <div className="flex-1">
-              <p className="text-sm font-bold text-luda-gris">
-                {u.full_name}{" "}
-                <span className="font-normal text-luda-gris-light">· {u.usuario}</span>
-              </p>
-              {u.especialidad && (
-                <p className="text-xs text-luda-gris-light">{u.especialidad}</p>
-              )}
-              {u.id === propioId && (
-                <p className="text-xs text-luda-gris-light">
-                  Esta es tu cuenta — no puedes cambiar tu propio rol ni desactivarte.
-                </p>
-              )}
-            </div>
-            <Select
-              value={u.role}
-              disabled={u.id === propioId}
-              onChange={(e) => cambiarRol(u, e.target.value as Rol)}
-              className="h-9 w-auto text-xs"
-            >
-              {ROLES.map((r) => (
-                <option key={r} value={r}>
-                  {ROL_LABEL[r]}
-                </option>
-              ))}
-            </Select>
-            <span
-              className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                u.activo ? "bg-green-50 text-green-700" : "bg-red-50 text-red-600"
-              }`}
-            >
-              {u.activo ? "Activo" : "Inactivo"}
-            </span>
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={u.id === propioId}
-              onClick={() => toggleActivo(u)}
-            >
-              {u.activo ? "Desactivar" : "Activar"}
-            </Button>
-          </LudaCard>
-        ))}
-      </div>
-    </div>
   );
 }
 
@@ -862,7 +682,7 @@ function RespaldoTab() {
 
 export function ConfiguracionCliente() {
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
+    <div className="mx-auto max-w-5xl space-y-4">
       <h1 className="font-fredoka text-3xl text-luda-gris">Configuración</h1>
       <Tabs defaultValue="consultorio">
         <TabsList>
@@ -880,7 +700,7 @@ export function ConfiguracionCliente() {
           <TarifasCitasTab />
         </TabsContent>
         <TabsContent value="usuarios">
-          <UsuariosTab />
+          <UsuariosPanel />
         </TabsContent>
         <TabsContent value="paquetes">
           <PaquetesCatalogoTab />

@@ -8,6 +8,7 @@ export const citaSchema = z
       .optional()
       .or(z.literal("")),
     contacto_nombre: z.string().max(120).optional().or(z.literal("")),
+    contacto_telefono: z.string().max(30).optional().or(z.literal("")),
     psicologo_id: z.string().uuid({ message: "Selecciona un terapeuta" }),
     fecha: z.string().min(1, "Selecciona la fecha"),
     hora: z.string().min(1, "Selecciona la hora"),
