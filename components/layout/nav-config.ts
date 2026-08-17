@@ -1,4 +1,5 @@
 import {
+  BookMarked,
   BookOpen,
   Boxes,
   Calendar,
@@ -88,6 +89,20 @@ export const NAV_ITEMS: NavItem[] = [
       "perfil sensorial",
       "pruebas en blanco",
       "anamnesis",
+    ],
+  },
+  {
+    href: "/portadas",
+    label: "Portadas",
+    icon: BookMarked,
+    roles: ["admin", "psicologo", "recepcionista"],
+    keywords: [
+      "portada de informe",
+      "caratula",
+      "hoja membretada",
+      "informe psicopedagogico",
+      "datos del informe",
+      "nombre edad grado evaluadores",
     ],
   },
   {

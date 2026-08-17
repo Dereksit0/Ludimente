@@ -71,6 +71,11 @@ export function FormatoFiller({
                 const sel = Array.isArray(val) ? (val as string[]) : [];
                 return (
                   <div key={ci} className="space-y-1.5 sm:col-span-2">
+                    {c.label && (
+                      <p className="text-xs font-semibold text-luda-gris-light">
+                        {c.label}
+                      </p>
+                    )}
                     <div className="flex flex-wrap gap-x-4 gap-y-1.5">
                       {c.opciones.map((o) => (
                         <label
@@ -179,6 +184,89 @@ export function FormatoFiller({
                           ))}
                         </tbody>
                       </table>
+                    </div>
+                  </div>
+                );
+              }
+
+              if (c.tipo === "tabla-fija") {
+                const datos = Array.isArray(val) ? (val as string[][]) : [];
+                return (
+                  <div key={ci} className="space-y-1.5 sm:col-span-2">
+                    {c.label && (
+                      <p className="text-xs font-semibold text-luda-gris-light">
+                        {c.label}
+                      </p>
+                    )}
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-xs">
+                        <thead>
+                          <tr className="text-luda-gris-light">
+                            <th className="p-1 text-left">
+                              {c.etiquetaColumna ?? ""}
+                            </th>
+                            {c.columnas.map((col) => (
+                              <th key={col} className="p-1 text-left">
+                                {col}
+                              </th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {c.filas.map((fila, ri) => (
+                            <tr key={ri}>
+                              <td className="p-1 font-semibold text-luda-gris">
+                                {fila}
+                              </td>
+                              {c.columnas.map((_, coli) => (
+                                <td key={coli} className="p-0.5">
+                                  <Input
+                                    className="h-8 text-xs"
+                                    value={datos[ri]?.[coli] ?? ""}
+                                    onChange={(e) => {
+                                      const next = datos.map((row) => [...row]);
+                                      while (next.length <= ri) next.push([]);
+                                      next[ri]![coli] = e.target.value;
+                                      onChange(key, next);
+                                    }}
+                                  />
+                                </td>
+                              ))}
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                );
+              }
+
+              if (c.tipo === "firmas") {
+                const nombres = Array.isArray(val) ? (val as string[]) : [];
+                return (
+                  <div key={ci} className="space-y-1.5 sm:col-span-2">
+                    <p className="text-xs font-semibold text-luda-gris-light">
+                      Firmas (se imprime el nombre bajo la línea)
+                    </p>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                      {c.roles.map((rol, ri) => (
+                        <div key={ri} className="space-y-1">
+                          <label className="text-xs text-luda-gris-light">
+                            {rol}
+                          </label>
+                          <Input
+                            className="h-9 text-xs"
+                            placeholder="Nombre completo"
+                            value={nombres[ri] ?? ""}
+                            onChange={(e) => {
+                              const next = [...nombres];
+                              while (next.length <= ri) next.push("");
+                              next[ri] = e.target.value;
+                              onChange(key, next);
+                            }}
+                          />
+                        </div>
+                      ))}
                     </div>
                   </div>
                 );

@@ -34,6 +34,7 @@ import { LudaStat } from "@/components/ui/luda-stat";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
+import { useConfiguracion } from "@/hooks/use-configuracion";
 import { usePsicologos } from "@/hooks/use-perfiles";
 import { useReportes } from "@/hooks/use-reportes";
 import { useRolActual } from "@/hooks/use-rol";
@@ -90,6 +91,7 @@ export function ReportesCliente() {
   const { data: rol } = useRolActual();
   const esAdmin = rol === "admin";
   const { data: psicologos = [] } = usePsicologos();
+  const { data: config } = useConfiguracion();
 
   const [desde, setDesde] = useState("");
   const [hasta, setHasta] = useState("");
@@ -106,7 +108,7 @@ export function ReportesCliente() {
     const terapeuta = psicologoId
       ? (psicologos.find((p) => p.id === psicologoId)?.full_name ?? "—")
       : "Todos";
-    imprimirReporte(data, { desde, hasta, terapeuta, esAdmin });
+    imprimirReporte(data, { desde, hasta, terapeuta, esAdmin }, config);
   }
 
   return (

@@ -1,9 +1,10 @@
 import type { ReportesData } from "@/hooks/use-reportes";
+import {
+  abrirDocumentoMembretado,
+  escMembrete as esc,
+  type ConfigMembrete,
+} from "@/lib/print-membrete";
 
-const esc = (s: unknown) =>
-  String(s ?? "").replace(/[&<>]/g, (c) =>
-    c === "&" ? "&amp;" : c === "<" ? "&lt;" : "&gt;",
-  );
 const mx = (n: number) =>
   `$${Number(n).toLocaleString("es-MX", { minimumFractionDigits: 2 })}`;
 
@@ -14,38 +15,33 @@ interface OpcionesReporte {
   esAdmin: boolean;
 }
 
-/** Abre una ventana imprimible (Guardar como PDF) con el reporte. */
-export function imprimirReporte(data: ReportesData, op: OpcionesReporte) {
-  const tabla = (titulo: string, filas: { nombre: string; total: number }[], money = false) =>
+/** Abre una ventana imprimible (Guardar como PDF) con el reporte membretado. */
+export function imprimirReporte(
+  data: ReportesData,
+  op: OpcionesReporte,
+  config?: ConfigMembrete,
+) {
+  const tabla = (
+    titulo: string,
+    filas: { nombre: string; total: number }[],
+    money = false,
+  ) =>
     filas.length
-      ? `<h2>${esc(titulo)}</h2><table>${filas
+      ? `<h2>${esc(titulo)}</h2><table><tbody>${filas
           .map(
             (f) =>
               `<tr><td>${esc(f.nombre)}</td><td class="right">${
                 money ? mx(f.total) : f.total
               }</td></tr>`,
           )
-          .join("")}</table>`
+          .join("")}</tbody></table>`
       : "";
 
-  const html = `<!doctype html><html lang="es"><head><meta charset="utf-8">
-<title>Reporte Ludimente</title>
-<style>
-  *{font-family:Arial,Helvetica,sans-serif;color:#3d3d3d}
-  body{max-width:720px;margin:32px auto;padding:0 24px}
-  h1{color:#9B70C4;margin:0;font-size:22px}
-  .sub{color:#888;font-size:12px;margin-top:2px}
-  h2{font-size:14px;color:#9B70C4;border-bottom:2px solid #eee;padding-bottom:4px;margin:22px 0 6px}
-  table{width:100%;border-collapse:collapse;font-size:13px}
-  td{padding:5px 0;border-bottom:1px solid #f0f0f0}
-  .right{text-align:right}
-  .stats{display:flex;flex-wrap:wrap;gap:16px;margin-top:12px}
-  .stat{flex:1;min-width:120px;border:1px solid #eee;border-radius:10px;padding:10px}
-  .stat b{display:block;font-size:20px}
-  @media print{body{margin:0}}
-</style></head><body onload="window.print()">
-  <h1>🐙 Ludimente — Reporte</h1>
-  <p class="sub">Periodo: ${esc(op.desde || "últimos 6 meses")} a ${esc(op.hasta || "hoy")} · Terapeuta: ${esc(op.terapeuta)}</p>
+  const body = `
+  <p class="lm-doc-title">Reporte de indicadores</p>
+  <p class="lm-doc-sub">Periodo ${esc(op.desde || "últimos 6 meses")} a ${esc(
+    op.hasta || "hoy",
+  )} · Terapeuta: ${esc(op.terapeuta)}</p>
 
   <div class="stats">
     <div class="stat">Pacientes<b>${data.totales.pacientes}</b></div>
@@ -68,11 +64,17 @@ export function imprimirReporte(data: ReportesData, op: OpcionesReporte) {
           true,
         )
       : ""
-  }
-</body></html>`;
+  }`;
 
-  const win = window.open("", "_blank", "width=820,height=900");
-  if (!win) return;
-  win.document.write(html);
-  win.document.close();
+  abrirDocumentoMembretado({
+    titulo: "Reporte de indicadores - Ludimente",
+    bodyHtml: body,
+    config,
+    extraCss: `
+      .stats{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+      .stat{flex:1;min-width:110px;border:1px solid #e2d9ee;border-radius:10px;
+            padding:8px 10px;font-size:11px;color:#7a6a90;background:rgba(237,224,248,.35)}
+      .stat b{display:block;font-size:19px;color:#4A4A5A}
+    `,
+  });
 }

@@ -4,6 +4,7 @@ import {
   escMembrete as esc,
   type ConfigMembrete,
 } from "@/lib/print-membrete";
+import { portadaHtml, type DatosPortada } from "@/lib/print-portada";
 
 /** Respuestas guardadas: clave "seccion.campo" → valor según el tipo de campo. */
 export type RespuestasFormato = Record<string, unknown>;
@@ -52,7 +53,9 @@ function campoHtml(
     case "checklist": {
       const cols = c.columnas ?? 2;
       const sel = Array.isArray(val) ? (val as string[]) : [];
-      return `<div class="fmt-full"><div class="fmt-check" style="grid-template-columns:repeat(${cols},1fr)">
+      return `<div class="fmt-full">
+        ${c.label ? `<p class="fmt-label-block">${esc(c.label)}</p>` : ""}
+        <div class="fmt-check" style="grid-template-columns:repeat(${cols},1fr)">
         ${c.opciones
           .map((o) => {
             const marca = lleno
@@ -105,6 +108,46 @@ function campoHtml(
       return `<div class="fmt-full"><table><thead><tr>${head}</tr></thead><tbody>${filas}</tbody></table></div>`;
     }
 
+    case "tabla-fija": {
+      const datos = Array.isArray(val) ? (val as string[][]) : [];
+      const head = `<th>${esc(c.etiquetaColumna ?? "")}</th>${c.columnas
+        .map((col) => `<th>${esc(col)}</th>`)
+        .join("")}`;
+      const filas = c.filas
+        .map((fila, ri) => {
+          const datosFila = datos[ri] ?? [];
+          const celdas = c.columnas
+            .map(
+              (_, ci) =>
+                `<td style="height:22px">${lleno ? esc(datosFila[ci] ?? "") : ""}</td>`,
+            )
+            .join("");
+          return `<tr><td class="fmt-fija-label">${esc(fila)}</td>${celdas}</tr>`;
+        })
+        .join("");
+      return `<div class="fmt-full">
+        ${c.label ? `<p class="fmt-label-block">${esc(c.label)}</p>` : ""}
+        <table><thead><tr>${head}</tr></thead><tbody>${filas}</tbody></table>
+      </div>`;
+    }
+
+    case "firmas": {
+      const nombres = Array.isArray(val) ? (val as string[]) : [];
+      return `<div class="fmt-full"><div class="fmt-firmas">
+        ${c.roles
+          .map(
+            (rol, ri) => `<div class="fmt-firma">
+              <span class="fmt-firma-rol">${esc(rol)}</span>
+              <span class="fmt-firma-linea"></span>
+              <span class="fmt-firma-nombre">${
+                lleno ? esc(nombres[ri] ?? "") || "&nbsp;" : "&nbsp;"
+              }</span>
+            </div>`,
+          )
+          .join("")}
+      </div></div>`;
+    }
+
     case "parrafo":
       return `<div class="fmt-full"><p>${esc(c.texto)}</p></div>`;
   }
@@ -137,12 +180,14 @@ export function respuestasATexto(
  * Abre una ventana imprimible con un formato.
  * Si `respuestas` es undefined → formato en blanco.
  * Si trae datos → formato ya lleno.
+ * Si trae `portada` → esa carátula se imprime como página 1.
  */
 export function imprimirFormato(
   formato: Formato,
   config?: ConfigMembrete,
   respuestas?: RespuestasFormato,
   pacienteNombre?: string,
+  portada?: DatosPortada | null,
 ) {
   const secciones = formato.secciones
     .map(
@@ -171,9 +216,12 @@ export function imprimirFormato(
     .fmt-check{display:grid;gap:6px 16px;font-size:12px;margin-top:4px}
     .fmt-check-item{display:flex;align-items:center;gap:6px}
     .fmt-box{display:inline-block;width:13px;height:13px;border:1.5px solid #9B70C4;border-radius:3px}
-    h2{page-break-after:avoid}
-    table{page-break-inside:auto}
-    tr{page-break-inside:avoid}
+    .fmt-fija-label{font-weight:600;color:#5a4a72;width:38%}
+    .fmt-firmas{display:flex;gap:18px;margin-top:26px}
+    .fmt-firma{flex:1;text-align:center;font-size:11px}
+    .fmt-firma-rol{display:block;color:#5a4a72;font-weight:600}
+    .fmt-firma-linea{display:block;border-bottom:1px solid #55555f;margin:34px 6px 4px}
+    .fmt-firma-nombre{display:block;color:#3d3d3d}
   `;
 
   abrirDocumentoMembretado({
@@ -183,5 +231,6 @@ export function imprimirFormato(
     bodyHtml: body,
     config,
     extraCss,
+    portadaHtml: portada ? portadaHtml(portada, config) : undefined,
   });
 }

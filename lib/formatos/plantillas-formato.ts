@@ -1,3 +1,4 @@
+import { ENTREVISTA_PADRES } from "@/lib/formatos/entrevista-padres";
 import { TIPO_PRUEBA_OPCIONES } from "@/lib/catalogos";
 
 // ════════════════════════════════════════════════════════════
@@ -8,9 +9,20 @@ import { TIPO_PRUEBA_OPCIONES } from "@/lib/catalogos";
 export type CampoFormato =
   | { tipo: "texto"; label: string; ancho?: "medio" | "completo" }
   | { tipo: "lineas"; label?: string; n: number }
-  | { tipo: "checklist"; opciones: string[]; columnas?: number }
+  | { tipo: "checklist"; label?: string; opciones: string[]; columnas?: number }
   | { tipo: "escala"; filas: string[]; niveles: string[] }
   | { tipo: "tabla"; columnas: string[]; filas: number }
+  /** Tabla con renglones ya etiquetados (padecimientos, antecedentes…). */
+  | {
+      tipo: "tabla-fija";
+      label?: string;
+      /** Encabezado de la columna de etiquetas. */
+      etiquetaColumna?: string;
+      filas: string[];
+      columnas: string[];
+    }
+  /** Bloques de firma al pie del formato. */
+  | { tipo: "firmas"; roles: string[] }
   | { tipo: "parrafo"; texto: string };
 
 export interface SeccionFormato {
@@ -45,10 +57,10 @@ const DATOS_PACIENTE: SeccionFormato = {
 // ── 1. Entrevista inicial (anamnesis) ──
 const ENTREVISTA_INICIAL: Formato = {
   id: "entrevista-inicial",
-  titulo: "Entrevista inicial (Anamnesis)",
+  titulo: "Entrevista inicial (Anamnesis) · versión breve",
   categoria: "Entrevista",
   descripcion:
-    "Historia clínica y de desarrollo que se llena en la primera cita con los padres o tutores.",
+    "Versión corta de la historia clínica y de desarrollo. Para la entrevista completa usa “Entrevista a padres de familia”.",
   secciones: [
     DATOS_PACIENTE,
     {
@@ -348,6 +360,7 @@ function hojaInstrumento(value: string, label: string): Formato {
 
 /** Catálogo completo de formatos imprimibles. */
 export const FORMATOS: Formato[] = [
+  ENTREVISTA_PADRES,
   ENTREVISTA_INICIAL,
   ENTREVISTA_ADULTOS,
   PERFIL_SENSORIAL,

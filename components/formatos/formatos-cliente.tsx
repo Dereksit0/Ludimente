@@ -4,7 +4,14 @@ import { useMemo, useState } from "react";
 
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
-import { FileText, PencilLine, Printer, Search, Trash2 } from "lucide-react";
+import {
+  BookMarked,
+  FileText,
+  PencilLine,
+  Printer,
+  Search,
+  Trash2,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -24,6 +31,11 @@ import {
   type FormatoLlenadoItem,
 } from "@/hooks/use-formatos-llenados";
 import { usePacientes } from "@/hooks/use-pacientes";
+import {
+  portadaADatos,
+  usePortadas,
+  type PortadaItem,
+} from "@/hooks/use-portadas";
 import { FORMATOS, type Formato } from "@/lib/formatos/plantillas-formato";
 import {
   imprimirFormato,
@@ -52,6 +64,7 @@ const formatoPorId = (id: string) => FORMATOS.find((f) => f.id === id);
 export function FormatosCliente() {
   const { data: config } = useConfiguracion();
   const { data: guardados = [] } = useFormatosLlenados();
+  const { data: portadas = [] } = usePortadas();
   const eliminarLlenado = useEliminarFormatoLlenado();
   const confirmar = useConfirm();
   const [busqueda, setBusqueda] = useState("");
@@ -75,13 +88,32 @@ export function FormatosCliente() {
     })).filter((g) => g.items.length > 0);
   }, [busqueda]);
 
-  function imprimirGuardado(item: FormatoLlenadoItem) {
+  /** Portada más reciente capturada para cada paciente. */
+  const portadaPorPaciente = useMemo(() => {
+    const mapa = new Map<string, PortadaItem>();
+    // `portadas` viene ordenado por fecha desc: la primera de cada paciente gana.
+    portadas.forEach((p) => {
+      if (p.paciente_id && !mapa.has(p.paciente_id)) mapa.set(p.paciente_id, p);
+    });
+    return mapa;
+  }, [portadas]);
+
+  function imprimirGuardado(item: FormatoLlenadoItem, conPortada = false) {
     const f = formatoPorId(item.formato_id);
     if (!f) {
       toast.error("No se encontró la plantilla de este formato");
       return;
     }
-    imprimirFormato(f, config, item.respuestasMap, item.paciente_nombre);
+    const portada = conPortada
+      ? portadaPorPaciente.get(item.paciente_id)
+      : undefined;
+    imprimirFormato(
+      f,
+      config,
+      item.respuestasMap,
+      item.paciente_nombre,
+      portada ? portadaADatos(portada) : null,
+    );
   }
 
   function editarGuardado(item: FormatoLlenadoItem) {
@@ -141,6 +173,18 @@ export function FormatosCliente() {
                 >
                   <Printer className="h-4 w-4" /> Imprimir
                 </Button>
+                {portadaPorPaciente.has(g.paciente_id) && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    title={`Imprime la portada “${
+                      portadaPorPaciente.get(g.paciente_id)?.titulo
+                    }” como primera página`}
+                    onClick={() => imprimirGuardado(g, true)}
+                  >
+                    <BookMarked className="h-4 w-4" /> Con portada
+                  </Button>
+                )}
                 <button
                   onClick={() => editarGuardado(g)}
                   aria-label="Editar"
@@ -232,16 +276,25 @@ function ModalLlenar({
 }) {
   const { data: pacientes = [] } = usePacientes();
   const { data: config } = useConfiguracion();
+  const { data: portadas = [] } = usePortadas();
   const guardar = useGuardarFormatoLlenado();
 
   const [pacienteId, setPacienteId] = useState(inicial?.paciente_id ?? "");
+  const [portadaId, setPortadaId] = useState("");
   const [valores, setValores] = useState<RespuestasFormato>(
     inicial?.respuestasMap ?? {},
   );
   const [guardado, setGuardado] = useState(false);
 
+  const portadasDelPaciente = portadas.filter(
+    (p) => p.paciente_id === pacienteId,
+  );
+  const portadaElegida = portadasDelPaciente.find((p) => p.id === portadaId);
+
   const esEntrevistaInicial =
-    formato.id === "entrevista-inicial" || formato.id === "entrevista-adultos";
+    formato.id === "entrevista-padres" ||
+    formato.id === "entrevista-inicial" ||
+    formato.id === "entrevista-adultos";
   const pacienteNombre = pacientes.find((p) => p.id === pacienteId);
   const nombreStr = pacienteNombre
     ? `${pacienteNombre.nombre} ${pacienteNombre.apellido_paterno}`
@@ -276,7 +329,14 @@ function ModalLlenar({
       });
       limpiar();
       toast.success("Formato guardado");
-      if (imprimir) imprimirFormato(formato, config, valores, nombreStr);
+      if (imprimir)
+        imprimirFormato(
+          formato,
+          config,
+          valores,
+          nombreStr,
+          portadaElegida ? portadaADatos(portadaElegida) : null,
+        );
       if (esEntrevistaInicial) {
         setGuardado(true);
       } else {
@@ -314,6 +374,30 @@ function ModalLlenar({
             ))}
           </Select>
         </div>
+
+        {portadasDelPaciente.length > 0 && (
+          <div className="space-y-1.5">
+            <Label htmlFor="portada">Portada del informe (opcional)</Label>
+            <Select
+              id="portada"
+              value={portadaId}
+              onChange={(e) => setPortadaId(e.target.value)}
+            >
+              <option value="">Sin portada</option>
+              {portadasDelPaciente.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.titulo}
+                  {p.fecha_informe
+                    ? ` · ${format(new Date(`${p.fecha_informe}T12:00:00`), "d MMM yyyy", { locale: es })}`
+                    : ""}
+                </option>
+              ))}
+            </Select>
+            <p className="text-xs text-luda-gris-light">
+              Se imprime como primera página, antes del formato.
+            </p>
+          </div>
+        )}
 
         <FormatoFiller formato={formato} valores={valores} onChange={set} />
 

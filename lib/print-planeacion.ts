@@ -64,8 +64,10 @@ export function imprimirPlaneacion(
   ${secciones || "<p>No hay planeaciones registradas.</p>"}`;
 
   const extraCss = `
-    @page{size:landscape}
-    body{max-width:none}
+    /* Semana completa: la hoja membretada gira a horizontal. */
+    @page{size:letter landscape}
+    .lm-hoja{width:279.4mm;height:215.9mm}
+    .lm-area{top:34mm;bottom:20mm}
     table.plan{font-size:11px;table-layout:fixed}
     table.plan th{background:#F8C6D5;color:#7a3b52;text-align:center;font-size:11px}
     table.plan td{vertical-align:top}

@@ -4,7 +4,15 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
-import { FileSignature, Pen, Plus, Printer, Search, Trash2 } from "lucide-react";
+import {
+  FileSignature,
+  Pen,
+  PencilLine,
+  Plus,
+  Printer,
+  Search,
+  Trash2,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -19,6 +27,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useConfiguracion } from "@/hooks/use-configuracion";
 import { useDraftState } from "@/hooks/use-form-draft";
 import {
+  useActualizarConsentimiento,
   useConsentimientos,
   useCrearConsentimiento,
   useEliminarConsentimiento,
@@ -45,6 +54,7 @@ export function ConsentimientosCliente() {
   const confirmar = useConfirm();
   const [busqueda, setBusqueda] = useState("");
   const [crear, setCrear] = useState(false);
+  const [editar, setEditar] = useState<ConsentimientoListItem | null>(null);
   const [firmar, setFirmar] = useState<ConsentimientoListItem | null>(null);
   const [pacientePreseleccionado, setPacientePreseleccionado] = useState<
     string | null
@@ -166,9 +176,21 @@ export function ConsentimientosCliente() {
               </span>
             )}
             {!c.firmado && (
-              <Button size="sm" variant="outline" onClick={() => setFirmar(c)}>
-                <Pen className="h-4 w-4" /> Firmar
-              </Button>
+              <>
+                <Button size="sm" variant="outline" onClick={() => setFirmar(c)}>
+                  <Pen className="h-4 w-4" /> Firmar
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Editar"
+                  title="Editar el documento (solo mientras no esté firmado)"
+                  onClick={() => setEditar(c)}
+                  className="h-9 w-9 text-luda-gris-light hover:bg-luda-lila-light hover:text-luda-lila-dark"
+                >
+                  <PencilLine className="h-4 w-4" />
+                </Button>
+              </>
             )}
             <Button
               size="sm"
@@ -196,6 +218,9 @@ export function ConsentimientosCliente() {
           onCerrar={() => setCrear(false)}
         />
       )}
+      {editar && (
+        <ModalNuevo inicial={editar} onCerrar={() => setEditar(null)} />
+      )}
       {firmar && (
         <ModalFirmar
           consentimiento={firmar}
@@ -206,26 +231,34 @@ export function ConsentimientosCliente() {
   );
 }
 
+/** Alta y edición del documento. Con `inicial` funciona como editor. */
 function ModalNuevo({
   pacienteInicial,
+  inicial,
   onCerrar,
 }: {
   pacienteInicial?: string;
+  inicial?: ConsentimientoListItem;
   onCerrar: () => void;
 }) {
   const { data: pacientes = [] } = usePacientes();
   const crear = useCrearConsentimiento();
+  const actualizar = useActualizarConsentimiento();
 
-  const [pacienteId, setPacienteId] = useState(pacienteInicial ?? "");
-  const [tipo, setTipo] = useState("consentimiento_informado");
+  const [pacienteId, setPacienteId] = useState(
+    inicial?.paciente_id ?? pacienteInicial ?? "",
+  );
+  const [tipo, setTipo] = useState(inicial?.tipo ?? "consentimiento_informado");
   const [titulo, setTitulo] = useState(
-    TIPO_CONSENTIMIENTO_LABEL["consentimiento_informado"],
+    inicial?.titulo ?? TIPO_CONSENTIMIENTO_LABEL["consentimiento_informado"],
   );
   const [contenido, setContenido] = useState(
-    PLANTILLA_CONSENTIMIENTO["consentimiento_informado"],
+    inicial?.contenido ?? PLANTILLA_CONSENTIMIENTO["consentimiento_informado"],
   );
   const [requiereDecision, setRequiereDecision] = useState(
-    TIPO_CONSENTIMIENTO_REQUIERE_DECISION["consentimiento_informado"] ?? false,
+    inicial?.requiere_decision ??
+      TIPO_CONSENTIMIENTO_REQUIERE_DECISION["consentimiento_informado"] ??
+      false,
   );
 
   function cambiarTipo(nuevo: string) {
@@ -236,7 +269,7 @@ function ModalNuevo({
   }
 
   const { limpiar } = useDraftState({
-    clave: `draft:consentimiento:${pacienteInicial ?? "sin-paciente"}`,
+    clave: `draft:consentimiento:${inicial?.id ?? pacienteInicial ?? "sin-paciente"}`,
     activo: true,
     valores: { pacienteId, tipo, titulo, contenido, requiereDecision },
     onRestaurar: (b) => {
@@ -256,23 +289,37 @@ function ModalNuevo({
       return;
     }
     try {
-      await crear.mutateAsync({
-        paciente_id: pacienteId,
-        tipo,
-        titulo: titulo.trim(),
-        contenido: contenido.trim() || null,
-        requiere_decision: requiereDecision,
-      });
+      if (inicial) {
+        await actualizar.mutateAsync({
+          id: inicial.id,
+          tipo,
+          titulo: titulo.trim(),
+          contenido: contenido.trim() || null,
+          requiere_decision: requiereDecision,
+        });
+      } else {
+        await crear.mutateAsync({
+          paciente_id: pacienteId,
+          tipo,
+          titulo: titulo.trim(),
+          contenido: contenido.trim() || null,
+          requiere_decision: requiereDecision,
+        });
+      }
       limpiar();
-      toast.success("Consentimiento creado");
+      toast.success(inicial ? "Consentimiento actualizado" : "Consentimiento creado");
       onCerrar();
     } catch {
-      toast.error("No se pudo crear (revisa permisos: admin o recepción)");
+      toast.error("No se pudo guardar (revisa permisos: admin o recepción)");
     }
   }
 
   return (
-    <Modal abierto onCerrar={onCerrar} titulo="Nuevo consentimiento">
+    <Modal
+      abierto
+      onCerrar={onCerrar}
+      titulo={inicial ? "Editar consentimiento" : "Nuevo consentimiento"}
+    >
       <form onSubmit={guardar} className="space-y-4">
         <div className="space-y-1.5">
           <Label htmlFor="paciente">Paciente</Label>
@@ -280,6 +327,7 @@ function ModalNuevo({
             id="paciente"
             value={pacienteId}
             onChange={(e) => setPacienteId(e.target.value)}
+            disabled={Boolean(inicial)}
             required
           >
             <option value="" disabled>
@@ -348,8 +396,15 @@ function ModalNuevo({
           <Button type="button" variant="ghost" onClick={onCerrar}>
             Cancelar
           </Button>
-          <Button type="submit" disabled={crear.isPending}>
-            {crear.isPending ? "Guardando…" : "Crear"}
+          <Button
+            type="submit"
+            disabled={crear.isPending || actualizar.isPending}
+          >
+            {crear.isPending || actualizar.isPending
+              ? "Guardando…"
+              : inicial
+                ? "Guardar cambios"
+                : "Crear"}
           </Button>
         </div>
       </form>

@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import {
+  BookMarked,
   Eye,
   EyeOff,
   FileText,
@@ -30,6 +31,11 @@ import { useDraftState } from "@/hooks/use-form-draft";
 import { usePacientes } from "@/hooks/use-pacientes";
 import { usePlanes } from "@/hooks/use-planes";
 import {
+  portadaADatos,
+  usePortadas,
+  type PortadaItem,
+} from "@/hooks/use-portadas";
+import {
   useActualizarReporte,
   useCrearReporte,
   useEliminarReporte,
@@ -45,6 +51,7 @@ const hoy = () => new Date().toISOString().slice(0, 10);
 export function ProgresoCliente() {
   const { data: reportes = [], isLoading } = useReportesProgreso();
   const { data: config } = useConfiguracion();
+  const { data: portadas = [] } = usePortadas();
   const toggle = useToggleCompartirReporte();
   const eliminar = useEliminarReporte();
   const confirmar = useConfirm();
@@ -73,6 +80,15 @@ export function ProgresoCliente() {
         : true,
     );
   }, [reportes, busqueda]);
+
+  /** Portada más reciente capturada para cada paciente. */
+  const portadaPorPaciente = useMemo(() => {
+    const mapa = new Map<string, PortadaItem>();
+    portadas.forEach((p) => {
+      if (p.paciente_id && !mapa.has(p.paciente_id)) mapa.set(p.paciente_id, p);
+    });
+    return mapa;
+  }, [portadas]);
 
   async function compartir(r: ReporteListItem) {
     await toggle.mutateAsync({ id: r.id, compartido: !r.compartido });
@@ -178,6 +194,25 @@ export function ProgresoCliente() {
             >
               <Printer className="h-4 w-4" /> Imprimir
             </Button>
+            {portadaPorPaciente.has(r.paciente_id) && (
+              <Button
+                size="sm"
+                variant="ghost"
+                title={`Imprime la portada “${
+                  portadaPorPaciente.get(r.paciente_id)?.titulo
+                }” como primera página`}
+                onClick={() => {
+                  const p = portadaPorPaciente.get(r.paciente_id);
+                  imprimirReporteProgreso(
+                    r,
+                    config,
+                    p ? portadaADatos(p) : null,
+                  );
+                }}
+              >
+                <BookMarked className="h-4 w-4" /> Con portada
+              </Button>
+            )}
             <Button
               variant="ghost"
               size="icon"

@@ -70,6 +70,36 @@ export function useCrearConsentimiento() {
   });
 }
 
+/**
+ * Edita el documento (tipo, título y texto). No toca la firma: un documento
+ * ya firmado conserva su firma, así que solo se permite editar los que aún
+ * están pendientes (la UI lo bloquea al estar firmado).
+ */
+export function useActualizarConsentimiento() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      id,
+      ...cambios
+    }: {
+      id: string;
+      tipo: string;
+      titulo: string;
+      contenido: string | null;
+      requiere_decision: boolean;
+    }): Promise<void> => {
+      const supabase = createClient();
+      const { error } = await supabase
+        .from("consentimientos")
+        .update(cambios)
+        .eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () =>
+      qc.invalidateQueries({ queryKey: consentimientosKeys.lista() }),
+  });
+}
+
 export function useFirmarConsentimiento() {
   const qc = useQueryClient();
   return useMutation({

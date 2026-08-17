@@ -327,6 +327,43 @@ export interface Database {
         Update: Partial<Database["public"]["Tables"]["formatos_llenados"]["Insert"]>;
         Relationships: [];
       };
+      portadas_informe: {
+        Row: {
+          id: string;
+          paciente_id: string | null;
+          titulo: string;
+          subtitulo: string | null;
+          nombre_paciente: string;
+          edad: string | null;
+          grado: string | null;
+          escuela: string | null;
+          evaluadores: string[];
+          fecha_informe: string | null;
+          numero_expediente: string | null;
+          /** Filas extra: [{ etiqueta, valor }] */
+          campos_extra: Json;
+          notas: string | null;
+          created_by: string | null;
+        } & Timestamps;
+        Insert: {
+          id?: string;
+          paciente_id?: string | null;
+          titulo?: string;
+          subtitulo?: string | null;
+          nombre_paciente: string;
+          edad?: string | null;
+          grado?: string | null;
+          escuela?: string | null;
+          evaluadores?: string[];
+          fecha_informe?: string | null;
+          numero_expediente?: string | null;
+          campos_extra?: Json;
+          notas?: string | null;
+          created_by?: string | null;
+        };
+        Update: Partial<Database["public"]["Tables"]["portadas_informe"]["Insert"]>;
+        Relationships: [];
+      };
       tutores: {
         Row: {
           id: string;
@@ -660,6 +697,10 @@ export interface Database {
           telefono: string | null;
           email: string | null;
           sitio_web: string | null;
+          instagram: string | null;
+          facebook: string | null;
+          /** Imagen de hoja membretada subida al bucket `marca` (opcional). */
+          membrete_url: string | null;
           horario_inicio: string;
           horario_fin: string;
           dias_laborales: string[];
