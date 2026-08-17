@@ -199,12 +199,14 @@ export const MEMBRETE_CSS = `
   .lm-fondo-svg,.lm-fondo-img{position:absolute;top:0;left:0;width:100%;height:100%}
   .lm-fondo-img{object-fit:cover}
   .lm-agua{position:absolute;right:0;bottom:0;width:64mm;height:118mm;opacity:.08}
-  /* El logo se recorta a la zona pulpito + LUDIMENTE (ver LOGO_ZONAS):
-     la imagen mide 31mm de ancho, se sube 8.3% y se muestran 76.2%. */
-  .lm-marca{position:absolute;top:4mm;left:8mm;width:31mm;text-align:center}
-  .lm-logo-caja{width:31mm;height:23.6mm;overflow:hidden}
-  .lm-logo-img{display:block;width:31mm;margin-top:-2.6mm}
-  .lm-logo-propio{display:block;width:100%;max-height:26mm;object-fit:contain}
+  /* Logo centrado en la cenefa. Se recorta a la zona pulpito + LUDIMENTE
+     (ver LOGO_ZONAS): la imagen mide 32mm de ancho, se sube 8.3% y se
+     muestra el 76.2%, así que ocupa de 3mm a 27.4mm y queda dentro del
+     lila (al centro la onda baja hasta ~32mm). */
+  .lm-marca{position:absolute;top:3mm;left:0;right:0;text-align:center}
+  .lm-logo-caja{width:32mm;height:24.4mm;margin:0 auto;overflow:hidden}
+  .lm-logo-img{display:block;width:32mm;margin-top:-2.7mm}
+  .lm-logo-propio{display:block;width:32mm;max-height:24mm;margin:0 auto;object-fit:contain}
   .lm-pie{position:absolute;left:0;right:0;bottom:0;height:11.6mm;
           display:flex;align-items:center;justify-content:center}
   .lm-pie-item{display:flex;align-items:center;gap:5px;color:#fff;font-size:9px;
