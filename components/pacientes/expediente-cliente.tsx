@@ -10,6 +10,7 @@ import { ConsentimientosTab } from "@/components/pacientes/tabs/consentimientos-
 import { DocumentosTab } from "@/components/pacientes/tabs/documentos-tab";
 import { EvaluacionesTab } from "@/components/pacientes/tabs/evaluaciones-tab";
 import { InfoTab } from "@/components/pacientes/tabs/info-tab";
+import { PaquetesSection } from "@/components/pacientes/paquetes-section";
 import { PagosTab } from "@/components/pacientes/tabs/pagos-tab";
 import { PlanTab } from "@/components/pacientes/tabs/plan-tab";
 import { PortalTab } from "@/components/pacientes/tabs/portal-tab";
@@ -26,6 +27,9 @@ export function ExpedienteCliente({ id }: { id: string }) {
   const { data: paciente, isLoading, isError } = usePaciente(id);
   const { data: rol } = useRolActual();
   const esAdmin = rol === "admin";
+  // Las terapeutas administran los paquetes de sesiones de sus pacientes;
+  // la cobranza del consultorio sigue siendo solo de administración.
+  const esClinico = esAdmin || rol === "psicologo";
 
   if (isLoading) {
     return (
@@ -79,6 +83,7 @@ export function ExpedienteCliente({ id }: { id: string }) {
             <TabsTrigger value="progreso">Progreso</TabsTrigger>
             <TabsTrigger value="documentos">Documentos</TabsTrigger>
             <TabsTrigger value="consentimientos">Consentimientos</TabsTrigger>
+            {esClinico && <TabsTrigger value="paquetes">Paquetes</TabsTrigger>}
             {esAdmin && <TabsTrigger value="pagos">Pagos</TabsTrigger>}
             <TabsTrigger value="portal">Portal</TabsTrigger>
           </TabsList>
@@ -116,6 +121,11 @@ export function ExpedienteCliente({ id }: { id: string }) {
           <TabsContent value="consentimientos">
             <ConsentimientosTab paciente={paciente} />
           </TabsContent>
+          {esClinico && (
+            <TabsContent value="paquetes">
+              <PaquetesSection paciente={paciente} />
+            </TabsContent>
+          )}
           {esAdmin && (
             <TabsContent value="pagos">
               <PagosTab paciente={paciente} />

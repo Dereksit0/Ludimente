@@ -23,7 +23,6 @@ import {
   usePagosPaciente,
   type Pago,
 } from "@/hooks/use-pagos";
-import { PaquetesSection } from "@/components/pacientes/paquetes-section";
 import { useConfiguracion } from "@/hooks/use-configuracion";
 import type { PacienteDetalle } from "@/hooks/use-pacientes";
 import {
@@ -184,7 +183,6 @@ export function PagosTab({ paciente }: { paciente: PacienteDetalle }) {
         </Button>
       </div>
 
-      <PaquetesSection paciente={paciente} />
 
       {isLoading && (
         <p className="text-sm text-luda-gris-light">Cargando pagos…</p>

@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import type { Tables } from "@/types/database.types";
 
 export type Paquete = Tables<"paquetes">;
+export type Abono = Tables<"abonos">;
 export type PaquetePaciente = Tables<"paquetes_paciente"> & {
   abonado: number;
   saldo: number;
@@ -14,6 +15,8 @@ export type PaquetePaciente = Tables<"paquetes_paciente"> & {
 export const paquetesKeys = {
   catalogo: ["paquetes", "catalogo"] as const,
   paciente: (id: string) => ["paquetes", "paciente", id] as const,
+  abonos: (paquetePacienteId: string) =>
+    ["paquetes", "abonos", paquetePacienteId] as const,
 };
 
 // ── Catálogo ──
@@ -182,6 +185,121 @@ export function useRegistrarAbono(pacienteId: string) {
     },
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: paquetesKeys.paciente(pacienteId) });
+      void qc.invalidateQueries({ queryKey: ["cobranza"] });
+    },
+  });
+}
+
+/**
+ * Edita un paquete ya asignado: sirve para agregar sesiones, corregir el
+ * precio, ajustar las sesiones usadas o cambiar la fecha y las notas.
+ * Queda registrado en auditoría.
+ */
+export function useActualizarPaquetePaciente(pacienteId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      id,
+      ...cambios
+    }: {
+      id: string;
+      nombre: string;
+      sesiones_totales: number;
+      sesiones_usadas: number;
+      precio_total: number;
+      fecha: string | null;
+      notas: string | null;
+    }): Promise<void> => {
+      if (cambios.sesiones_usadas > cambios.sesiones_totales) {
+        throw new Error(
+          "Las sesiones usadas no pueden ser más que el total del paquete.",
+        );
+      }
+      const supabase = createClient();
+      const { error } = await supabase
+        .from("paquetes_paciente")
+        .update(cambios)
+        .eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: paquetesKeys.paciente(pacienteId) });
+      void qc.invalidateQueries({ queryKey: ["cobranza"] });
+    },
+  });
+}
+
+/** Elimina un paquete asignado. Los abonos ligados se borran en cascada. */
+export function useEliminarPaquetePaciente(pacienteId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string): Promise<void> => {
+      const supabase = createClient();
+      const { error } = await supabase
+        .from("paquetes_paciente")
+        .delete()
+        .eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: paquetesKeys.paciente(pacienteId) });
+      void qc.invalidateQueries({ queryKey: ["cobranza"] });
+    },
+  });
+}
+
+/** Devuelve una sesión al paquete (para deshacer un descuento por error). */
+export function useDevolverSesion(pacienteId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (pp: PaquetePaciente): Promise<void> => {
+      if (pp.sesiones_usadas <= 0) {
+        throw new Error("Este paquete no tiene sesiones usadas que devolver.");
+      }
+      const supabase = createClient();
+      const { error } = await supabase
+        .from("paquetes_paciente")
+        .update({ sesiones_usadas: pp.sesiones_usadas - 1 })
+        .eq("id", pp.id);
+      if (error) throw error;
+    },
+    onSuccess: () =>
+      qc.invalidateQueries({ queryKey: paquetesKeys.paciente(pacienteId) }),
+  });
+}
+
+/** Abonos registrados de un paquete asignado, del más reciente al más viejo. */
+export function useAbonosPaquete(paquetePacienteId: string | null) {
+  return useQuery({
+    queryKey: paquetesKeys.abonos(paquetePacienteId ?? ""),
+    enabled: Boolean(paquetePacienteId),
+    queryFn: async (): Promise<Abono[]> => {
+      const supabase = createClient();
+      const { data, error } = await supabase
+        .from("abonos")
+        .select("*")
+        .eq("paquete_paciente_id", paquetePacienteId!)
+        .order("fecha", { ascending: false });
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+}
+
+/** Borra un abono mal capturado; el saldo del paquete se recalcula solo. */
+export function useEliminarAbono(pacienteId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (abono: Abono): Promise<void> => {
+      const supabase = createClient();
+      const { error } = await supabase.from("abonos").delete().eq("id", abono.id);
+      if (error) throw error;
+    },
+    onSuccess: (_data, abono) => {
+      void qc.invalidateQueries({ queryKey: paquetesKeys.paciente(pacienteId) });
+      void qc.invalidateQueries({
+        queryKey: paquetesKeys.abonos(abono.paquete_paciente_id),
+      });
       void qc.invalidateQueries({ queryKey: ["cobranza"] });
     },
   });
