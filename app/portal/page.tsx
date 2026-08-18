@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
-import { Estrella, LudiMascota } from "@/components/ui/ludi-mascota";
+import { LogoLudimente } from "@/components/ui/logo-ludimente";
+import { Estrella } from "@/components/ui/ludi-mascota";
 import { leerSesionPortal } from "@/lib/portal/session";
 
 import { PortalLoginForm } from "./portal-login-form";
@@ -23,9 +24,11 @@ export default function PortalLoginPage() {
         <Estrella className="absolute bottom-24 left-20 h-5 w-5 text-luda-rosa-light [animation-delay:1.2s]" />
 
         <div className="relative z-10 max-w-sm text-center text-white">
-          <div className="mx-auto w-48 drop-shadow-xl">
-            <LudiMascota />
-          </div>
+          <LogoLudimente
+            parte="logo"
+            prioridad
+            className="mx-auto w-72 drop-shadow-xl"
+          />
           <h2 className="mt-6 font-fredoka text-3xl">Portal de Padres</h2>
           <p className="mt-2 text-lg font-semibold text-luda-lila-light">
             Sigue el avance de tu pequeño/a

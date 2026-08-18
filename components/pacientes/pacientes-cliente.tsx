@@ -15,7 +15,7 @@ import { usePacientes, type PacienteListItem } from "@/hooks/use-pacientes";
 import { usePsicologos } from "@/hooks/use-perfiles";
 import { edadLegible } from "@/lib/fechas";
 import { ESTATUS_PACIENTE_OPCIONES } from "@/lib/catalogos";
-import { LudiMascota } from "@/components/ui/ludi-mascota";
+import { LogoLudimente } from "@/components/ui/logo-ludimente";
 
 type Vista = "tarjeta" | "lista";
 
@@ -218,7 +218,7 @@ function Vacio() {
   return (
     <div className="flex flex-col items-center justify-center py-16 text-center">
       <div className="w-28 opacity-90">
-        <LudiMascota />
+        <LogoLudimente parte="pulpito" />
       </div>
       <p className="mt-4 font-semibold text-luda-gris">
         No encontramos pacientes con esos criterios

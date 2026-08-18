@@ -2,7 +2,7 @@
 
 import { usePathname } from "next/navigation";
 
-import { LudiMascota } from "@/components/ui/ludi-mascota";
+import { LogoLudimente } from "@/components/ui/logo-ludimente";
 import type { Rol } from "@/types/database.types";
 
 import { BuscadorGlobal } from "./buscador-global";
@@ -26,7 +26,7 @@ export function Header({ rol }: { rol: Rol }) {
   return (
     <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-4 border-b border-luda-lila/15 bg-luda-blanco/80 px-4 backdrop-blur md:px-8">
       <h1 className="flex items-center gap-2 font-fredoka text-xl text-luda-gris md:hidden">
-        <LudiMascota className="h-7 w-7 shrink-0" /> {titulo}
+        <LogoLudimente parte="pulpito" className="w-7 shrink-0" /> {titulo}
       </h1>
       <nav aria-label="Migas de pan" className="hidden text-sm md:block">
         <span className="font-semibold text-luda-gris-light">Ludimente</span>

@@ -356,8 +356,8 @@ export async function obtenerPagos(pacienteId: string): Promise<PortalPago[]> {
 // ════════════════════════════════════════════════════════════
 // Gráficas de avance del portal de padres.
 // Todo sale de lo que el equipo llena en cada consulta: las sesiones
-// (nivel de participación y área trabajada) y los seguimientos de los
-// objetivos del plan de intervención. Nada es simulado.
+// (participación, área trabajada y ánimo), los seguimientos de los
+// objetivos del plan y el resultado de las citas. Nada es simulado.
 // ════════════════════════════════════════════════════════════
 
 export interface PuntoParticipacion {
@@ -381,10 +381,50 @@ export interface PuntoAvance {
   promedio: number;
 }
 
+export interface AvanceArea {
+  area: string;
+  /** Promedio de avance de los objetivos de esa área (0-100). */
+  promedio: number;
+  objetivos: number;
+}
+
+export interface ResumenObjetivos {
+  total: number;
+  logrados: number;
+  enProgreso: number;
+  pendientes: number;
+}
+
+export interface AnimoSesion {
+  etiqueta: string;
+  clave: string;
+  sesiones: number;
+}
+
+export interface SesionesMes {
+  /** Etiqueta corta: "ago 26". */
+  mes: string;
+  sesiones: number;
+}
+
+export interface ResumenAsistencia {
+  /** Citas que ya pasaron y tienen resultado registrado. */
+  total: number;
+  asistio: number;
+  cancelo: number;
+  noAsistio: number;
+  porcentaje: number | null;
+}
+
 export interface PortalGraficas {
   participacion: PuntoParticipacion[];
   areas: AreaTrabajada[];
   avance: PuntoAvance[];
+  avancePorArea: AvanceArea[];
+  objetivos: ResumenObjetivos | null;
+  animo: AnimoSesion[];
+  sesionesPorMes: SesionesMes[];
+  asistencia: ResumenAsistencia;
   /** Avance promedio actual de los objetivos del plan (0-100). */
   avanceActual: number | null;
   /** Sesiones registradas (no borradores). */
@@ -405,26 +445,70 @@ const AREA_SESION_LABEL: Record<string, string> = {
   otro: "Otro",
 };
 
+const AREA_OBJETIVO_LABEL: Record<string, string> = {
+  lenguaje: "Lenguaje",
+  aprendizaje: "Aprendizaje",
+  conducta: "Conducta",
+  motriz: "Motriz",
+  socioemocional: "Socioemocional",
+  atencion: "Atención",
+  autonomia: "Autonomía",
+  otro: "Otro",
+};
+
+/** El orden es una escala: de mejor a peor ánimo. */
+const ANIMO_ESCALA = [
+  { clave: "muy_bien", etiqueta: "Muy bien" },
+  { clave: "bien", etiqueta: "Bien" },
+  { clave: "regular", etiqueta: "Regular" },
+  { clave: "mal", etiqueta: "Mal" },
+  { clave: "muy_mal", etiqueta: "Muy mal" },
+];
+
+const MES_CORTO = [
+  "ene",
+  "feb",
+  "mar",
+  "abr",
+  "may",
+  "jun",
+  "jul",
+  "ago",
+  "sep",
+  "oct",
+  "nov",
+  "dic",
+];
+
 /**
- * Arma las series de las gráficas del portal a partir de los registros
- * clínicos reales del paciente.
+ * Arma todas las series de las gráficas del portal a partir de los
+ * registros clínicos reales del paciente.
  */
 export async function obtenerGraficas(
   pacienteId: string,
 ): Promise<PortalGraficas> {
   const db = createAdminClient();
 
-  // ── Sesiones finalizadas: participación y áreas ──
-  const { data: sesiones } = await db
-    .from("sesiones")
-    .select("fecha_sesion, numero_sesion, area_trabajo, nivel_participacion")
-    .eq("paciente_id", pacienteId)
-    .eq("borrador", false)
-    .is("deleted_at", null)
-    .order("fecha_sesion", { ascending: true });
+  const [{ data: sesiones }, { data: citas }] = await Promise.all([
+    db
+      .from("sesiones")
+      .select(
+        "fecha_sesion, numero_sesion, area_trabajo, nivel_participacion, humor_paciente",
+      )
+      .eq("paciente_id", pacienteId)
+      .eq("borrador", false)
+      .is("deleted_at", null)
+      .order("fecha_sesion", { ascending: true }),
+    db
+      .from("citas")
+      .select("estatus, fecha_inicio")
+      .eq("paciente_id", pacienteId)
+      .lt("fecha_inicio", new Date().toISOString()),
+  ]);
 
   const todas = sesiones ?? [];
 
+  // ── Participación sesión por sesión ──
   const participacion: PuntoParticipacion[] = todas
     .filter((s) => s.nivel_participacion != null)
     .map((s) => ({
@@ -435,6 +519,15 @@ export async function obtenerGraficas(
     // En la gráfica caben cómodamente las últimas 12 sesiones.
     .slice(-12);
 
+  const participacionPromedio = participacion.length
+    ? Number(
+        (
+          participacion.reduce((s, p) => s + p.nivel, 0) / participacion.length
+        ).toFixed(1),
+      )
+    : null;
+
+  // ── Áreas trabajadas ──
   const cuentaAreas = new Map<string, number>();
   for (const s of todas) {
     if (!s.area_trabajo) continue;
@@ -445,15 +538,57 @@ export async function obtenerGraficas(
     .map(([area, sesionesArea]) => ({ area, sesiones: sesionesArea }))
     .sort((a, b) => b.sesiones - a.sesiones);
 
-  const participacionPromedio = participacion.length
-    ? Number(
-        (
-          participacion.reduce((s, p) => s + p.nivel, 0) / participacion.length
-        ).toFixed(1),
-      )
-    : null;
+  // ── Ánimo en las sesiones (escala de mejor a peor) ──
+  const cuentaAnimo = new Map<string, number>();
+  for (const s of todas) {
+    if (!s.humor_paciente) continue;
+    cuentaAnimo.set(
+      s.humor_paciente,
+      (cuentaAnimo.get(s.humor_paciente) ?? 0) + 1,
+    );
+  }
+  const animo: AnimoSesion[] = ANIMO_ESCALA.map((a) => ({
+    ...a,
+    sesiones: cuentaAnimo.get(a.clave) ?? 0,
+  })).filter(() => cuentaAnimo.size > 0);
 
-  // ── Avance de los objetivos del plan a lo largo del tiempo ──
+  // ── Sesiones por mes (constancia de la terapia) ──
+  const cuentaMes = new Map<string, number>();
+  for (const s of todas) {
+    const d = new Date(`${s.fecha_sesion}T12:00:00`);
+    const clave = `${d.getFullYear()}-${String(d.getMonth()).padStart(2, "0")}`;
+    cuentaMes.set(clave, (cuentaMes.get(clave) ?? 0) + 1);
+  }
+  const sesionesPorMes: SesionesMes[] = [...cuentaMes.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .slice(-8)
+    .map(([clave, sesionesMes]) => {
+      const [anio, mes] = clave.split("-");
+      return {
+        mes: `${MES_CORTO[Number(mes)]} ${anio!.slice(2)}`,
+        sesiones: sesionesMes,
+      };
+    });
+
+  // ── Asistencia a las citas que ya pasaron ──
+  const listaCitas = citas ?? [];
+  const asistio = listaCitas.filter((c) => c.estatus === "completada").length;
+  const cancelo = listaCitas.filter(
+    (c) => c.estatus === "cancelada" || c.estatus === "reagendada",
+  ).length;
+  const noAsistio = listaCitas.filter((c) => c.estatus === "no_asistio").length;
+  const totalConResultado = asistio + cancelo + noAsistio;
+  const asistencia: ResumenAsistencia = {
+    total: totalConResultado,
+    asistio,
+    cancelo,
+    noAsistio,
+    porcentaje: totalConResultado
+      ? Math.round((asistio / totalConResultado) * 100)
+      : null,
+  };
+
+  // ── Objetivos del plan: avance en el tiempo, por área y por estatus ──
   const { data: planes } = await db
     .from("planes_intervencion")
     .select("id, estatus, created_at")
@@ -464,19 +599,44 @@ export async function obtenerGraficas(
     (planes ?? []).find((p) => p.estatus === "activo") ?? (planes ?? [])[0];
 
   let avance: PuntoAvance[] = [];
+  let avancePorArea: AvanceArea[] = [];
+  let objetivos: ResumenObjetivos | null = null;
   let avanceActual: number | null = null;
 
   if (plan) {
-    const { data: objetivos } = await db
+    const { data: filas } = await db
       .from("objetivos_intervencion")
-      .select("id, progreso")
+      .select("id, area, estatus, progreso")
       .eq("plan_id", plan.id);
 
-    const lista = objetivos ?? [];
+    const lista = filas ?? [];
     if (lista.length > 0) {
       avanceActual = Math.round(
         lista.reduce((s, o) => s + Number(o.progreso ?? 0), 0) / lista.length,
       );
+
+      objetivos = {
+        total: lista.length,
+        logrados: lista.filter((o) => o.estatus === "logrado").length,
+        enProgreso: lista.filter((o) => o.estatus === "en_progreso").length,
+        pendientes: lista.filter((o) => o.estatus === "pendiente").length,
+      };
+
+      const porArea = new Map<string, { suma: number; n: number }>();
+      for (const o of lista) {
+        const etiqueta = AREA_OBJETIVO_LABEL[o.area] ?? o.area;
+        const acc = porArea.get(etiqueta) ?? { suma: 0, n: 0 };
+        acc.suma += Number(o.progreso ?? 0);
+        acc.n += 1;
+        porArea.set(etiqueta, acc);
+      }
+      avancePorArea = [...porArea.entries()]
+        .map(([area, { suma, n }]) => ({
+          area,
+          promedio: Math.round(suma / n),
+          objetivos: n,
+        }))
+        .sort((a, b) => b.promedio - a.promedio);
 
       const { data: seguimientos } = await db
         .from("objetivo_seguimientos")
@@ -508,6 +668,11 @@ export async function obtenerGraficas(
     participacion,
     areas,
     avance,
+    avancePorArea,
+    objetivos,
+    animo,
+    sesionesPorMes,
+    asistencia,
     avanceActual,
     sesionesRegistradas: todas.length,
     participacionPromedio,
@@ -525,4 +690,17 @@ export async function obtenerConfigRecibos() {
     .limit(1)
     .maybeSingle();
   return data ?? null;
+}
+
+/** Número de expediente del paciente, para encabezar los PDF del portal. */
+export async function obtenerExpediente(
+  pacienteId: string,
+): Promise<string | null> {
+  const db = createAdminClient();
+  const { data } = await db
+    .from("pacientes")
+    .select("numero_expediente")
+    .eq("id", pacienteId)
+    .maybeSingle();
+  return data?.numero_expediente ?? null;
 }

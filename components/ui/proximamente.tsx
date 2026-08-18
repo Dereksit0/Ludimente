@@ -1,4 +1,4 @@
-import { LudiMascota } from "@/components/ui/ludi-mascota";
+import { LogoLudimente } from "@/components/ui/logo-ludimente";
 
 interface ProximamenteProps {
   titulo: string;
@@ -11,7 +11,7 @@ export function Proximamente({ titulo, fase, descripcion }: ProximamenteProps) {
   return (
     <div className="flex min-h-[60vh] flex-col items-center justify-center text-center">
       <div className="w-32 opacity-90">
-        <LudiMascota />
+        <LogoLudimente parte="pulpito" />
       </div>
       <h2 className="mt-6 font-fredoka text-2xl text-luda-gris">{titulo}</h2>
       <p className="mt-2 max-w-md text-sm text-luda-gris-light">

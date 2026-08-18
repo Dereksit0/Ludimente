@@ -12,6 +12,30 @@ const fecha = (d?: string | null) =>
   d ? new Date(d).toLocaleDateString("es-MX") : "";
 
 /**
+ * Reporte listo para imprimir, sin depender de la forma exacta de la fila
+ * de la base. Así lo puede imprimir tanto el expediente como el portal de
+ * padres (que solo recibe los campos publicables).
+ */
+export interface ReporteImprimible {
+  titulo: string;
+  pacienteNombre: string;
+  expediente?: string | null;
+  periodoInicio?: string | null;
+  periodoFin?: string | null;
+  /** Fecha de emisión (ISO). */
+  emitido: string;
+  resumen?: string | null;
+  logros?: string | null;
+  recomendaciones?: string | null;
+  objetivos: {
+    descripcion: string;
+    area: string;
+    progreso: number;
+    estatus?: string | null;
+  }[];
+}
+
+/**
  * Abre una ventana imprimible (Guardar como PDF) con el reporte de progreso,
  * en la hoja membretada. Con `portada` se agrega la carátula como página 1.
  */
@@ -20,8 +44,38 @@ export function imprimirReporteProgreso(
   config?: ConfigMembrete,
   portada?: DatosPortada | null,
 ) {
-  const objetivos =
+  const snapshot =
     (reporte.objetivos_snapshot as unknown as ObjetivoSnapshot[]) ?? [];
+  imprimirReporte(
+    {
+      titulo: reporte.titulo,
+      pacienteNombre: reporte.paciente_nombre,
+      expediente: reporte.expediente,
+      periodoInicio: reporte.periodo_inicio,
+      periodoFin: reporte.periodo_fin,
+      emitido: reporte.created_at,
+      resumen: reporte.resumen,
+      logros: reporte.logros,
+      recomendaciones: reporte.recomendaciones,
+      objetivos: snapshot.map((o) => ({
+        descripcion: o.descripcion,
+        area: o.area,
+        progreso: o.progreso,
+        estatus: o.estatus,
+      })),
+    },
+    config,
+    portada,
+  );
+}
+
+/** Imprime un reporte de progreso ya normalizado, en la hoja membretada. */
+export function imprimirReporte(
+  reporte: ReporteImprimible,
+  config?: ConfigMembrete,
+  portada?: DatosPortada | null,
+) {
+  const objetivos = reporte.objetivos;
 
   const filasObjetivos = objetivos
     .map(
@@ -29,14 +83,14 @@ export function imprimirReporteProgreso(
         <td>${esc(o.descripcion)}</td>
         <td>${esc(AREA_OBJETIVO_LABEL[o.area as AreaObjetivo] ?? o.area)}</td>
         <td class="right">${esc(o.progreso)}%</td>
-        <td>${esc(ESTATUS_OBJETIVO_LABEL[o.estatus as EstatusObjetivo] ?? o.estatus)}</td>
+        <td>${esc(ESTATUS_OBJETIVO_LABEL[o.estatus as EstatusObjetivo] ?? o.estatus ?? "")}</td>
       </tr>`,
     )
     .join("");
 
   const periodo =
-    reporte.periodo_inicio || reporte.periodo_fin
-      ? `${fecha(reporte.periodo_inicio)} — ${fecha(reporte.periodo_fin)}`
+    reporte.periodoInicio || reporte.periodoFin
+      ? `${fecha(reporte.periodoInicio)} — ${fecha(reporte.periodoFin)}`
       : "";
 
   const bloque = (titulo: string, texto?: string | null) =>
@@ -49,10 +103,10 @@ export function imprimirReporteProgreso(
   <p class="lm-doc-sub">${esc(reporte.titulo)}</p>
 
   <div class="lm-meta">
-    <span><strong>Paciente:</strong> ${esc(reporte.paciente_nombre)}</span>
-    <span><strong>Expediente:</strong> ${esc(reporte.expediente)}</span>
+    <span><strong>Paciente:</strong> ${esc(reporte.pacienteNombre)}</span>
+    ${reporte.expediente ? `<span><strong>Expediente:</strong> ${esc(reporte.expediente)}</span>` : ""}
     ${periodo ? `<span><strong>Periodo:</strong> ${esc(periodo)}</span>` : ""}
-    <span><strong>Emitido:</strong> ${esc(fecha(reporte.created_at))}</span>
+    <span><strong>Emitido:</strong> ${esc(fecha(reporte.emitido))}</span>
   </div>
 
   ${bloque("Resumen del periodo", reporte.resumen)}
@@ -74,7 +128,7 @@ export function imprimirReporteProgreso(
   <p class="lm-nota">Documento informativo para la familia.</p>`;
 
   abrirDocumentoMembretado({
-    titulo: `Reporte de progreso - ${reporte.paciente_nombre}`,
+    titulo: `Reporte de progreso - ${reporte.pacienteNombre}`,
     bodyHtml: body,
     config,
     extraCss: `.texto{white-space:pre-line}`,

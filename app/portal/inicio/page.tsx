@@ -7,7 +7,6 @@ import {
   BookOpen,
   FileSignature,
   FileText,
-  LineChart,
   LogOut,
   Package,
   Sparkles,
@@ -24,6 +23,7 @@ import { Estrella } from "@/components/ui/ludi-mascota";
 import {
   obtenerAvances,
   obtenerConfigRecibos,
+  obtenerExpediente,
   obtenerGraficas,
   obtenerConsentimientos,
   obtenerDocumentos,
@@ -36,9 +36,11 @@ import {
   obtenerSolicitudesCita,
 } from "@/lib/portal/data";
 import { leerSesionPortal } from "@/lib/portal/session";
+import { LogoLudimente } from "@/components/ui/logo-ludimente";
 import { PortalCitas } from "@/components/portal/portal-citas";
 import { PortalGraficasAvance } from "@/components/portal/portal-graficas";
 import { PortalPagos } from "@/components/portal/portal-pagos";
+import { PortalReportes } from "@/components/portal/portal-reportes";
 import {
   AREA_OBJETIVO_LABEL,
   ESTATUS_PLAN_LABEL,
@@ -87,6 +89,7 @@ export default async function PortalInicioPage() {
     paquete,
     graficas,
     configRecibos,
+    expediente,
   ] = await Promise.all([
     obtenerAvances(sesion.pid),
     obtenerProximasCitas(sesion.pid),
@@ -100,6 +103,7 @@ export default async function PortalInicioPage() {
     obtenerPaqueteActivo(sesion.pid),
     obtenerGraficas(sesion.pid),
     obtenerConfigRecibos(),
+    obtenerExpediente(sesion.pid),
   ]);
 
   return (
@@ -108,8 +112,8 @@ export default async function PortalInicioPage() {
       <header className="border-b border-luda-lila/15 bg-white">
         <div className="mx-auto flex max-w-4xl items-center justify-between px-6 py-4">
           <div>
-            <p className="flex items-center gap-1 font-fredoka text-xl text-luda-lila-dark">
-              <span aria-hidden>🐙</span> Ludimente
+            <p className="flex items-center gap-1.5 font-fredoka text-xl text-luda-lila-dark">
+              <LogoLudimente parte="pulpito" className="w-8 shrink-0" /> Ludimente
               <Estrella className="h-3.5 w-3.5 text-luda-amarillo" />
             </p>
             <p className="text-xs font-semibold text-luda-gris-light">
@@ -284,72 +288,13 @@ export default async function PortalInicioPage() {
           </LudaCardContent>
         </LudaCard>
 
-        {/* Reportes de progreso compartidos */}
-        <LudaCard>
-          <LudaCardHeader>
-            <LudaCardTitle className="flex items-center gap-2">
-              <LineChart className="h-5 w-5 text-luda-lila-dark" /> Reportes de
-              progreso
-            </LudaCardTitle>
-          </LudaCardHeader>
-          <LudaCardContent className="space-y-3">
-            {reportes.length === 0 ? (
-              <p className="text-sm text-luda-gris-light">
-                Aún no hay reportes compartidos contigo.
-              </p>
-            ) : (
-              reportes.map((r) => (
-                <div key={r.id} className="rounded-xl border border-luda-lila/15 p-4">
-                  <div className="mb-1 flex items-center justify-between gap-2">
-                    <span className="text-sm font-bold text-luda-lila-dark">
-                      {r.titulo}
-                    </span>
-                    <span className="shrink-0 text-xs text-luda-gris-light">
-                      {fechaCorta(r.fecha)}
-                    </span>
-                  </div>
-                  {r.resumen && (
-                    <p className="text-sm text-luda-gris">{r.resumen}</p>
-                  )}
-                  {r.logros && (
-                    <p className="mt-1 text-sm text-luda-gris">
-                      <span className="font-semibold">Logros: </span>
-                      {r.logros}
-                    </p>
-                  )}
-                  {r.objetivos.length > 0 && (
-                    <div className="mt-2 space-y-1.5">
-                      {r.objetivos.map((o, i) => (
-                        <div key={i}>
-                          <div className="flex items-center justify-between text-xs text-luda-gris">
-                            <span className="min-w-0 truncate pr-2">
-                              {o.descripcion}
-                            </span>
-                            <span className="shrink-0 font-semibold">
-                              {o.progreso}%
-                            </span>
-                          </div>
-                          <div className="mt-0.5 h-1.5 overflow-hidden rounded-full bg-luda-lila-light">
-                            <div
-                              className="h-full rounded-full bg-luda-lila"
-                              style={{ width: `${o.progreso}%` }}
-                            />
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                  {r.recomendaciones && (
-                    <p className="mt-2 text-sm text-luda-gris">
-                      <span className="font-semibold">Para casa: </span>
-                      {r.recomendaciones}
-                    </p>
-                  )}
-                </div>
-              ))
-            )}
-          </LudaCardContent>
-        </LudaCard>
+        {/* Reportes de progreso: gráfica de avance entre reportes + PDF */}
+        <PortalReportes
+          reportes={reportes}
+          pacienteNombre={sesion.pac}
+          expediente={expediente}
+          config={configRecibos}
+        />
 
         {/* Consentimientos */}
         <LudaCard>

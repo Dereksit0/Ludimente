@@ -8,7 +8,8 @@ import { Eye, EyeOff, Loader2, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Estrella, LudiMascota } from "@/components/ui/ludi-mascota";
+import { LogoLudimente } from "@/components/ui/logo-ludimente";
+import { Estrella } from "@/components/ui/ludi-mascota";
 import { ROL_LABEL } from "@/types/app.types";
 import type { Rol } from "@/types/database.types";
 
@@ -82,9 +83,8 @@ export function LoginForm({ usuarios }: { usuarios: UsuarioLogin[] }) {
     <div className="w-full max-w-sm">
       {/* Logo (visible también en mobile, donde se oculta el panel derecho) */}
       <div className="mb-8 text-center">
-        <h1 className="flex items-center justify-center gap-2 font-fredoka text-4xl text-luda-lila-dark">
-          <LudiMascota className="h-12 w-12 shrink-0" /> Ludimente
-        </h1>
+        <LogoLudimente parte="logo" prioridad className="mx-auto w-52" />
+        <h1 className="sr-only">Ludimente</h1>
         <p className="mt-1 flex items-center justify-center gap-1 text-sm font-semibold text-luda-gris-light">
           Donde aprender es jugar
           <Estrella className="h-3.5 w-3.5 text-luda-amarillo" />

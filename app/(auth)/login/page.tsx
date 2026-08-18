@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
-import { Estrella, LudiMascota } from "@/components/ui/ludi-mascota";
+import { LogoLudimente } from "@/components/ui/logo-ludimente";
+import { Estrella } from "@/components/ui/ludi-mascota";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -44,11 +45,13 @@ export default async function LoginPage() {
         <Estrella className="absolute bottom-16 right-24 h-7 w-7 text-luda-amarillo [animation-delay:0.3s]" />
 
         <div className="relative z-10 max-w-sm text-center text-white">
-          <div className="mx-auto w-48 drop-shadow-xl">
-            <LudiMascota />
-          </div>
-          <h2 className="mt-6 font-fredoka text-3xl">Ludimente</h2>
-          <p className="mt-2 text-lg font-semibold text-luda-lila-light">
+          <LogoLudimente
+            parte="logo"
+            prioridad
+            className="mx-auto w-72 drop-shadow-xl"
+          />
+          <h2 className="sr-only">Ludimente</h2>
+          <p className="mt-4 text-lg font-semibold text-white">
             Donde aprender es jugar
           </p>
           <p className="mt-4 text-sm text-white/80">
