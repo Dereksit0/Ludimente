@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { createClient } from "@/lib/supabase/client";
 import type { PagoInput } from "@/lib/validations/pago.schema";
-import type { Tables } from "@/types/database.types";
+import type { MetodoPago, Tables } from "@/types/database.types";
 
 export type Pago = Tables<"pagos">;
 
@@ -98,6 +98,42 @@ export function useEliminarPago(pacienteId: string) {
     mutationFn: async (id: string): Promise<void> => {
       const supabase = createClient();
       const { error } = await supabase.from("pagos").delete().eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: pagosKeys.paciente(pacienteId) });
+      void qc.invalidateQueries({ queryKey: ["cobranza"] });
+      void qc.invalidateQueries({ queryKey: ["reportes"] });
+    },
+  });
+}
+
+/**
+ * Marca un cobro pendiente como pagado, guardando cómo y cuándo pagó la
+ * familia. Es el camino corto para el caso más común, sin abrir el
+ * formulario completo del pago.
+ */
+export function useMarcarPagoPagado(pacienteId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      id,
+      metodo_pago,
+      fecha_pago,
+    }: {
+      id: string;
+      metodo_pago: MetodoPago;
+      fecha_pago: string;
+    }): Promise<void> => {
+      const supabase = createClient();
+      const { error } = await supabase
+        .from("pagos")
+        .update({
+          estatus: "pagado",
+          metodo_pago,
+          fecha_pago: new Date(fecha_pago).toISOString(),
+        })
+        .eq("id", id);
       if (error) throw error;
     },
     onSuccess: () => {

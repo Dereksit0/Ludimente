@@ -7,10 +7,12 @@ import { es } from "date-fns/locale";
 import {
   ChevronDown,
   ChevronUp,
+  CheckCircle2,
   Package,
   PencilLine,
   Plus,
-  RotateCcw,
+  Undo2,
+  Wallet,
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -23,6 +25,7 @@ import { LudaCard } from "@/components/ui/luda-card";
 import { Modal } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { BarraAvance } from "@/components/planes/barra-avance";
 import type { PacienteDetalle } from "@/hooks/use-pacientes";
 import {
   useAbonosPaquete,
@@ -186,8 +189,8 @@ export function PaquetesSection({ paciente }: { paciente: PacienteDetalle }) {
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-bold text-luda-gris">{pp.nombre}</p>
                     <p className="text-xs text-luda-gris-light">
-                      {restantes} de {pp.sesiones_totales} sesiones disponibles ·
-                      Abonado {mx(pp.abonado)} / {mx(Number(pp.precio_total))}
+                      Paquete de {pp.sesiones_totales} sesiones · Precio{" "}
+                      {mx(Number(pp.precio_total))} · Abonado {mx(pp.abonado)}
                       {pp.fecha ? ` · ${fechaCorta(`${pp.fecha}T12:00:00`)}` : ""}
                     </p>
                     {pp.notas && (
@@ -207,29 +210,68 @@ export function PaquetesSection({ paciente }: { paciente: PacienteDetalle }) {
                   </span>
                 </div>
 
-                <div className="mt-2 flex flex-wrap items-center gap-2">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={restantes <= 0 || usar.isPending}
-                    onClick={() => onUsar(pp)}
-                  >
-                    Usar sesión
-                  </Button>
-                  {pp.sesiones_usadas > 0 && (
+                <div className="mt-2 rounded-lg bg-white/70 p-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-xs font-bold text-luda-gris">
+                      Sesiones tomadas: {pp.sesiones_usadas} de{" "}
+                      {pp.sesiones_totales}
+                    </p>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
+                        restantes > 0
+                          ? "bg-luda-lila-light text-luda-lila-dark"
+                          : "bg-gray-100 text-luda-gris-light"
+                      }`}
+                    >
+                      {restantes > 0
+                        ? `Le quedan ${restantes}`
+                        : "Sin sesiones disponibles"}
+                    </span>
+                  </div>
+                  <BarraAvance
+                    className="mt-2"
+                    valor={(pp.sesiones_usadas / pp.sesiones_totales) * 100}
+                  />
+                  <p className="mt-2 text-xs text-luda-gris-light">
+                    Cada vez que el paciente asiste, marca la sesión: se
+                    descuenta una del paquete.
+                  </p>
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
                     <Button
                       size="sm"
-                      variant="ghost"
-                      title="Devolver una sesión descontada por error"
-                      disabled={devolver.isPending}
-                      onClick={() => onDevolver(pp)}
+                      disabled={restantes <= 0 || usar.isPending}
+                      onClick={() => onUsar(pp)}
                     >
-                      <RotateCcw className="h-4 w-4" /> Devolver
+                      <CheckCircle2 className="h-4 w-4" /> Marcar sesión tomada
                     </Button>
+                    {pp.sesiones_usadas > 0 && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={devolver.isPending}
+                        onClick={() => onDevolver(pp)}
+                      >
+                        <Undo2 className="h-4 w-4" /> Quitar una tomada
+                      </Button>
+                    )}
+                    {pp.sesiones_usadas > 0 && (
+                      <span className="text-xs text-luda-gris-light">
+                        (si la marcaste por error)
+                      </span>
+                    )}
+                  </div>
+                  {restantes <= 0 && (
+                    <p className="mt-2 text-xs font-semibold text-luda-lila-dark">
+                      Ya se tomaron todas las sesiones. Para agregar más, abre
+                      Editar y sube las “sesiones totales”.
+                    </p>
                   )}
+                </div>
+
+                <div className="mt-2 flex flex-wrap items-center gap-2">
                   {pp.saldo > 0 && (
                     <Button size="sm" variant="outline" onClick={() => abrirAbono(pp)}>
-                      Abono
+                      <Wallet className="h-4 w-4" /> Registrar abono
                     </Button>
                   )}
                   {pp.abonado > 0 && (
@@ -243,14 +285,14 @@ export function PaquetesSection({ paciente }: { paciente: PacienteDetalle }) {
                       ) : (
                         <ChevronDown className="h-4 w-4" />
                       )}
-                      Abonos
+                      Ver abonos ({mx(pp.abonado)})
                     </Button>
                   )}
                   <div className="ml-auto flex items-center gap-1">
                     <button
                       onClick={() => setEditando(pp)}
                       aria-label="Editar paquete"
-                      title="Editar sesiones, precio, fecha y notas"
+                      title="Cambiar sesiones, precio, fecha y notas"
                       className="rounded-lg p-2 text-luda-gris-light hover:bg-luda-lila-light hover:text-luda-lila-dark"
                     >
                       <PencilLine className="h-4 w-4" />
@@ -362,6 +404,9 @@ function ListaAbonos({
 
   return (
     <div className="mt-2 space-y-1 border-t border-luda-lila/20 pt-2">
+      <p className="text-xs font-bold text-luda-gris">
+        Abonos registrados de este paquete
+      </p>
       {isLoading && <p className="text-xs text-luda-gris-light">Cargando abonos…</p>}
       {abonos.map((a) => (
         <div key={a.id} className="flex items-center gap-2 text-xs">
@@ -474,7 +519,7 @@ function ModalEditarPaquete({
             </p>
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="pq-usadas">Sesiones usadas</Label>
+            <Label htmlFor="pq-usadas">Sesiones ya tomadas</Label>
             <Input
               id="pq-usadas"
               type="number"
@@ -485,7 +530,7 @@ function ModalEditarPaquete({
             />
             <p className="text-xs text-luda-gris-light">
               {Number.isFinite(disponibles)
-                ? `Quedarían ${disponibles} disponibles.`
+                ? `Le quedarían ${disponibles} por tomar.`
                 : "Escribe un número válido."}
             </p>
           </div>
