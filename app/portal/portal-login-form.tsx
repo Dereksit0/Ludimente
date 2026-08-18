@@ -93,6 +93,20 @@ export function PortalLoginForm() {
           </div>
         </div>
 
+        <label className="flex cursor-pointer items-start gap-2.5 rounded-xl bg-luda-lila-light/40 px-3.5 py-3">
+          <input
+            type="checkbox"
+            name="recordar"
+            defaultChecked
+            className="mt-0.5 h-4 w-4 shrink-0 accent-luda-lila"
+          />
+          <span className="text-xs text-luda-gris">
+            <span className="font-semibold">Mantener mi sesión abierta</span> en
+            este dispositivo, para no escribir el código cada vez. No lo marques
+            si es una computadora compartida.
+          </span>
+        </label>
+
         {state.error && (
           <p
             role="alert"

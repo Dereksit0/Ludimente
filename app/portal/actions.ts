@@ -17,6 +17,7 @@ export async function portalLoginAction(
 ): Promise<PortalLoginState> {
   const codigo = String(formData.get("codigo") ?? "").trim();
   const pin = String(formData.get("pin") ?? "").trim();
+  const recordar = formData.get("recordar") === "on";
 
   if (!codigo || !pin) {
     return { error: "Escribe tu código y tu PIN." };
@@ -43,12 +44,15 @@ export async function portalLoginAction(
     return { error: "Código o PIN incorrectos." };
   }
 
-  crearSesionPortal({
-    aid: sesion.acceso_id,
-    pid: sesion.pac_id,
-    pac: sesion.pac_nombre,
-    tut: sesion.tut_nombre,
-  });
+  crearSesionPortal(
+    {
+      aid: sesion.acceso_id,
+      pid: sesion.pac_id,
+      pac: sesion.pac_nombre,
+      tut: sesion.tut_nombre,
+    },
+    recordar,
+  );
 
   redirect("/portal/inicio");
 }

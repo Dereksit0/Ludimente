@@ -5,7 +5,6 @@ import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import {
   BookOpen,
-  CreditCard,
   FileSignature,
   FileText,
   LineChart,
@@ -24,6 +23,8 @@ import {
 import { Estrella } from "@/components/ui/ludi-mascota";
 import {
   obtenerAvances,
+  obtenerConfigRecibos,
+  obtenerGraficas,
   obtenerConsentimientos,
   obtenerDocumentos,
   obtenerPagos,
@@ -35,18 +36,16 @@ import {
   obtenerSolicitudesCita,
 } from "@/lib/portal/data";
 import { leerSesionPortal } from "@/lib/portal/session";
-import { infoLimitePago, mensajeRecordatorioPago } from "@/lib/pagos-limite";
 import { PortalCitas } from "@/components/portal/portal-citas";
+import { PortalGraficasAvance } from "@/components/portal/portal-graficas";
+import { PortalPagos } from "@/components/portal/portal-pagos";
 import {
   AREA_OBJETIVO_LABEL,
-  ESTATUS_PAGO_CLASES,
-  ESTATUS_PAGO_LABEL,
   ESTATUS_PLAN_LABEL,
   PRIORIDAD_OBJETIVO_LABEL,
 } from "@/types/app.types";
 import type {
   AreaObjetivo,
-  EstatusPago,
   EstatusPlan,
   PrioridadObjetivo,
 } from "@/types/database.types";
@@ -86,6 +85,8 @@ export default async function PortalInicioPage() {
     solicitudes,
     recursos,
     paquete,
+    graficas,
+    configRecibos,
   ] = await Promise.all([
     obtenerAvances(sesion.pid),
     obtenerProximasCitas(sesion.pid),
@@ -97,6 +98,8 @@ export default async function PortalInicioPage() {
     obtenerSolicitudesCita(sesion.pid),
     obtenerRecursosParaFamilia(sesion.pid),
     obtenerPaqueteActivo(sesion.pid),
+    obtenerGraficas(sesion.pid),
+    obtenerConfigRecibos(),
   ]);
 
   return (
@@ -127,6 +130,9 @@ export default async function PortalInicioPage() {
       <div className="mx-auto max-w-4xl space-y-6 px-6 py-8">
         {/* Próximas citas (confirmar / solicitar) */}
         <PortalCitas citas={citas} solicitudes={solicitudes} />
+
+        {/* Gráficas del avance (datos reales de sesiones y objetivos) */}
+        <PortalGraficasAvance datos={graficas} />
 
         {/* Paquete de sesiones */}
         <LudaCard>
@@ -448,80 +454,12 @@ export default async function PortalInicioPage() {
           </LudaCardContent>
         </LudaCard>
 
-        {/* Pagos */}
-        <LudaCard>
-          <LudaCardHeader>
-            <LudaCardTitle className="flex items-center gap-2">
-              <CreditCard className="h-5 w-5 text-luda-lila-dark" /> Estado de
-              pagos
-            </LudaCardTitle>
-          </LudaCardHeader>
-          <LudaCardContent className="space-y-2">
-            {pagos.length === 0 ? (
-              <p className="text-sm text-luda-gris-light">
-                No hay pagos registrados.
-              </p>
-            ) : (
-              pagos.map((p, i) => {
-                const info =
-                  p.estatus === "pendiente" ? infoLimitePago(p.creado) : null;
-                return (
-                  <div
-                    key={i}
-                    className={`rounded-xl bg-luda-fondo px-4 py-3 ${
-                      info?.vencido
-                        ? "border-l-4 border-l-red-400"
-                        : info?.porVencer
-                          ? "border-l-4 border-l-yellow-400"
-                          : ""
-                    }`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <p className="text-sm font-bold text-luda-gris">
-                          {p.concepto}
-                        </p>
-                        {p.fecha && (
-                          <p className="text-xs text-luda-gris-light">
-                            {fechaCorta(p.fecha)}
-                          </p>
-                        )}
-                      </div>
-                      <div className="text-right">
-                        <p className="text-sm font-bold text-luda-gris">
-                          ${p.monto.toLocaleString("es-MX", {
-                            minimumFractionDigits: 2,
-                          })}
-                        </p>
-                        <span
-                          className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${
-                            ESTATUS_PAGO_CLASES[p.estatus as EstatusPago] ?? ""
-                          }`}
-                        >
-                          {ESTATUS_PAGO_LABEL[p.estatus as EstatusPago] ??
-                            p.estatus}
-                        </span>
-                      </div>
-                    </div>
-                    {info && (
-                      <p
-                        className={`mt-2 text-xs font-semibold ${
-                          info.vencido
-                            ? "text-red-600"
-                            : info.porVencer
-                              ? "text-yellow-700"
-                              : "text-luda-gris-light"
-                        }`}
-                      >
-                        ⏰ {mensajeRecordatorioPago(info)}
-                      </p>
-                    )}
-                  </div>
-                );
-              })
-            )}
-          </LudaCardContent>
-        </LudaCard>
+        {/* Pagos: pendientes con fecha límite y recibos descargables */}
+        <PortalPagos
+          pagos={pagos}
+          pacienteNombre={sesion.pac}
+          config={configRecibos}
+        />
 
         <p className="pb-4 text-center text-xs text-luda-gris-light">
           Ludimente · Donde aprender es jugar 🐙

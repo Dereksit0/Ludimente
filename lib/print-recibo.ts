@@ -1,4 +1,3 @@
-import type { Tables } from "@/types/database.types";
 import { METODO_PAGO_OPCIONES } from "@/lib/catalogos";
 import {
   abrirDocumentoMembretado,
@@ -7,7 +6,22 @@ import {
   type ConfigMembrete,
 } from "@/lib/print-membrete";
 
-type Pago = Tables<"pagos">;
+/**
+ * Lo mínimo que necesita un recibo. Así lo puede imprimir tanto el
+ * expediente (fila completa de `pagos`) como el portal de padres, que
+ * solo recibe los campos publicables del cobro.
+ */
+export interface PagoRecibo {
+  id: string;
+  concepto: string;
+  monto: number;
+  descuento: number | null;
+  monto_final: number | null;
+  metodo_pago: string;
+  referencia: string | null;
+  fecha_pago: string | null;
+  created_at: string;
+}
 
 const mx = (n: number) =>
   `$${Number(n).toLocaleString("es-MX", { minimumFractionDigits: 2 })}`;
@@ -17,7 +31,7 @@ const metodoLabel = (v: string) =>
 
 /** Abre una ventana imprimible (Guardar como PDF) con el recibo membretado. */
 export function imprimirRecibo(
-  pago: Pago,
+  pago: PagoRecibo,
   pacienteNombre: string,
   config?: ConfigMembrete,
 ) {
@@ -42,7 +56,7 @@ export function imprimirRecibo(
       <tr><td>${esc(pago.concepto)}</td><td class="right">${mx(pago.monto)}</td></tr>
       ${
         Number(pago.descuento) > 0
-          ? `<tr><td>Descuento</td><td class="right">- ${mx(pago.descuento)}</td></tr>`
+          ? `<tr><td>Descuento</td><td class="right">- ${mx(pago.descuento ?? 0)}</td></tr>`
           : ""
       }
       <tr><th>Total</th><th class="right">${mx(pago.monto_final ?? 0)}</th></tr>

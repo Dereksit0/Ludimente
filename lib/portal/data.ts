@@ -25,8 +25,14 @@ export interface PortalDocumento {
 }
 
 export interface PortalPago {
+  id: string;
   concepto: string;
+  /** Monto final (ya con descuento aplicado). */
   monto: number;
+  montoBase: number;
+  descuento: number;
+  metodoPago: string;
+  referencia: string | null;
   estatus: string;
   fecha: string | null;
   creado: string;
@@ -326,16 +332,197 @@ export async function obtenerPagos(pacienteId: string): Promise<PortalPago[]> {
   const db = createAdminClient();
   const { data } = await db
     .from("pagos")
-    .select("concepto, monto_final, estatus, fecha_pago, created_at")
+    .select(
+      "id, concepto, monto, descuento, monto_final, metodo_pago, referencia, estatus, fecha_pago, created_at",
+    )
     .eq("paciente_id", pacienteId)
     .order("created_at", { ascending: false })
     .limit(30);
 
   return (data ?? []).map((p) => ({
+    id: p.id,
     concepto: p.concepto,
     monto: Number(p.monto_final ?? 0),
+    montoBase: Number(p.monto ?? 0),
+    descuento: Number(p.descuento ?? 0),
+    metodoPago: p.metodo_pago ?? "efectivo",
+    referencia: p.referencia,
     estatus: p.estatus ?? "pendiente",
     fecha: p.fecha_pago,
     creado: p.created_at,
   }));
+}
+
+// ════════════════════════════════════════════════════════════
+// Gráficas de avance del portal de padres.
+// Todo sale de lo que el equipo llena en cada consulta: las sesiones
+// (nivel de participación y área trabajada) y los seguimientos de los
+// objetivos del plan de intervención. Nada es simulado.
+// ════════════════════════════════════════════════════════════
+
+export interface PuntoParticipacion {
+  /** Fecha de la sesión (ISO). */
+  fecha: string;
+  /** Número de sesión, para el eje. */
+  numero: number;
+  /** 1 a 5, como lo registró la terapeuta. */
+  nivel: number;
+}
+
+export interface AreaTrabajada {
+  area: string;
+  sesiones: number;
+}
+
+export interface PuntoAvance {
+  /** Fecha del seguimiento (ISO). */
+  fecha: string;
+  /** Promedio de avance de los objetivos del plan, 0-100. */
+  promedio: number;
+}
+
+export interface PortalGraficas {
+  participacion: PuntoParticipacion[];
+  areas: AreaTrabajada[];
+  avance: PuntoAvance[];
+  /** Avance promedio actual de los objetivos del plan (0-100). */
+  avanceActual: number | null;
+  /** Sesiones registradas (no borradores). */
+  sesionesRegistradas: number;
+  /** Promedio de participación de las últimas sesiones (1-5). */
+  participacionPromedio: number | null;
+}
+
+const AREA_SESION_LABEL: Record<string, string> = {
+  lectura: "Lectura",
+  escritura: "Escritura",
+  matematicas: "Matemáticas",
+  atencion: "Atención",
+  memoria: "Memoria",
+  lenguaje: "Lenguaje",
+  socio_emocional: "Socioemocional",
+  motor: "Motor",
+  otro: "Otro",
+};
+
+/**
+ * Arma las series de las gráficas del portal a partir de los registros
+ * clínicos reales del paciente.
+ */
+export async function obtenerGraficas(
+  pacienteId: string,
+): Promise<PortalGraficas> {
+  const db = createAdminClient();
+
+  // ── Sesiones finalizadas: participación y áreas ──
+  const { data: sesiones } = await db
+    .from("sesiones")
+    .select("fecha_sesion, numero_sesion, area_trabajo, nivel_participacion")
+    .eq("paciente_id", pacienteId)
+    .eq("borrador", false)
+    .is("deleted_at", null)
+    .order("fecha_sesion", { ascending: true });
+
+  const todas = sesiones ?? [];
+
+  const participacion: PuntoParticipacion[] = todas
+    .filter((s) => s.nivel_participacion != null)
+    .map((s) => ({
+      fecha: s.fecha_sesion,
+      numero: s.numero_sesion,
+      nivel: Number(s.nivel_participacion),
+    }))
+    // En la gráfica caben cómodamente las últimas 12 sesiones.
+    .slice(-12);
+
+  const cuentaAreas = new Map<string, number>();
+  for (const s of todas) {
+    if (!s.area_trabajo) continue;
+    const etiqueta = AREA_SESION_LABEL[s.area_trabajo] ?? s.area_trabajo;
+    cuentaAreas.set(etiqueta, (cuentaAreas.get(etiqueta) ?? 0) + 1);
+  }
+  const areas: AreaTrabajada[] = [...cuentaAreas.entries()]
+    .map(([area, sesionesArea]) => ({ area, sesiones: sesionesArea }))
+    .sort((a, b) => b.sesiones - a.sesiones);
+
+  const participacionPromedio = participacion.length
+    ? Number(
+        (
+          participacion.reduce((s, p) => s + p.nivel, 0) / participacion.length
+        ).toFixed(1),
+      )
+    : null;
+
+  // ── Avance de los objetivos del plan a lo largo del tiempo ──
+  const { data: planes } = await db
+    .from("planes_intervencion")
+    .select("id, estatus, created_at")
+    .eq("paciente_id", pacienteId)
+    .order("created_at", { ascending: false });
+
+  const plan =
+    (planes ?? []).find((p) => p.estatus === "activo") ?? (planes ?? [])[0];
+
+  let avance: PuntoAvance[] = [];
+  let avanceActual: number | null = null;
+
+  if (plan) {
+    const { data: objetivos } = await db
+      .from("objetivos_intervencion")
+      .select("id, progreso")
+      .eq("plan_id", plan.id);
+
+    const lista = objetivos ?? [];
+    if (lista.length > 0) {
+      avanceActual = Math.round(
+        lista.reduce((s, o) => s + Number(o.progreso ?? 0), 0) / lista.length,
+      );
+
+      const { data: seguimientos } = await db
+        .from("objetivo_seguimientos")
+        .select("objetivo_id, fecha, progreso")
+        .in(
+          "objetivo_id",
+          lista.map((o) => o.id),
+        )
+        .order("fecha", { ascending: true });
+
+      // Cada objetivo arranca en 0; en cada fecha con seguimiento se
+      // recalcula el promedio del plan con el último valor conocido de
+      // cada objetivo. Así la curva refleja el avance real acumulado.
+      const ultimo = new Map<string, number>(lista.map((o) => [o.id, 0]));
+      const porFecha = new Map<string, number>();
+      for (const s of seguimientos ?? []) {
+        ultimo.set(s.objetivo_id, Number(s.progreso ?? 0));
+        const suma = [...ultimo.values()].reduce((a, b) => a + b, 0);
+        porFecha.set(s.fecha, Math.round(suma / lista.length));
+      }
+      avance = [...porFecha.entries()].map(([fecha, promedio]) => ({
+        fecha,
+        promedio,
+      }));
+    }
+  }
+
+  return {
+    participacion,
+    areas,
+    avance,
+    avanceActual,
+    sesionesRegistradas: todas.length,
+    participacionPromedio,
+  };
+}
+
+/** Datos del consultorio que necesita el recibo membretado del portal. */
+export async function obtenerConfigRecibos() {
+  const db = createAdminClient();
+  const { data } = await db
+    .from("configuracion")
+    .select(
+      "nombre_consultorio, slogan, direccion, telefono, email, instagram, facebook, logo_url, membrete_url",
+    )
+    .limit(1)
+    .maybeSingle();
+  return data ?? null;
 }
