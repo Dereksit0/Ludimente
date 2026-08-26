@@ -39,3 +39,36 @@ export function fechaCorta(fecha: Date | string): string {
 export function fechaHora(fecha: Date | string): string {
   return format(aDate(fecha), "d MMM yyyy, h:mm a", { locale: es });
 }
+
+/**
+ * Convierte una fecha "solo día" (columnas `date`, formato "2026-08-16") en
+ * un Date del día correcto.
+ *
+ * `new Date("2026-08-16")` la interpreta como medianoche UTC, que en México
+ * (UTC-6) cae el día anterior: por eso una nota guardada el 16 se veía como
+ * 15. Aquí se arma como medianoche local, así que el día no se recorre.
+ * Si viene un timestamp completo (con hora), se respeta tal cual.
+ */
+export function fechaLocal(fecha: Date | string): Date {
+  if (fecha instanceof Date) return fecha;
+  const soloDia = /^(\d{4})-(\d{2})-(\d{2})$/.exec(fecha);
+  if (soloDia) {
+    return new Date(
+      Number(soloDia[1]),
+      Number(soloDia[2]) - 1,
+      Number(soloDia[3]),
+    );
+  }
+  return new Date(fecha);
+}
+
+/**
+ * Hoy en formato "YYYY-MM-DD" según la hora local.
+ * `toISOString()` da la fecha en UTC: después de las 6 de la tarde en México
+ * ya devuelve el día siguiente.
+ */
+export function hoyISO(fecha: Date = new Date()): string {
+  const mes = String(fecha.getMonth() + 1).padStart(2, "0");
+  const dia = String(fecha.getDate()).padStart(2, "0");
+  return `${fecha.getFullYear()}-${mes}-${dia}`;
+}

@@ -25,6 +25,7 @@ import {
   evaluacionSchema,
   type EvaluacionInput,
 } from "@/lib/validations/evaluacion.schema";
+import { hoyISO } from "@/lib/fechas";
 
 interface Props {
   inicial?: Partial<EvaluacionInput>;
@@ -63,7 +64,7 @@ export function EvaluacionForm({
       tipo_prueba: inicial?.tipo_prueba ?? "WISC-V",
       nombre_personalizado: inicial?.nombre_personalizado ?? "",
       fecha_aplicacion:
-        inicial?.fecha_aplicacion ?? new Date().toISOString().slice(0, 10),
+        inicial?.fecha_aplicacion ?? hoyISO(),
       fecha_calificacion: inicial?.fecha_calificacion ?? "",
       fecha_entrega: inicial?.fecha_entrega ?? "",
       ci_total: inicial?.ci_total,

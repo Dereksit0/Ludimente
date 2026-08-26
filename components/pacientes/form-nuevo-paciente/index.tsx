@@ -22,6 +22,7 @@ import { PasoAsignacion } from "./paso-asignacion";
 import { PasoDatos } from "./paso-datos";
 import { PasoMedica } from "./paso-medica";
 import { PasoTutores } from "./paso-tutores";
+import { hoyISO } from "@/lib/fechas";
 
 const PASOS = [
   { titulo: "Datos del paciente", campos: [
@@ -38,7 +39,7 @@ const PASOS = [
   ] },
 ] satisfies { titulo: string; campos: FieldPath<NuevoPacienteInput>[] }[];
 
-const hoy = new Date().toISOString().slice(0, 10);
+const hoy = hoyISO();
 
 export function FormNuevoPaciente() {
   const router = useRouter();

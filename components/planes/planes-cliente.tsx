@@ -26,8 +26,9 @@ import { ESTATUS_PLAN_CLASES, ESTATUS_PLAN_LABEL } from "@/types/app.types";
 import type { EstatusPlan } from "@/types/database.types";
 
 import { BarraAvance } from "./barra-avance";
+import { fechaLocal, hoyISO } from "@/lib/fechas";
 
-const hoy = () => new Date().toISOString().slice(0, 10);
+const hoy = () => hoyISO();
 
 export function PlanesCliente() {
   const router = useRouter();
@@ -184,7 +185,7 @@ function PlanCard({ plan }: { plan: PlanListItem }) {
           <BarraAvance valor={plan.avance} />
           <p className="mt-1.5 text-xs text-luda-gris-light">
             {plan.total_objetivos} objetivo(s) ·{" "}
-            {format(new Date(plan.fecha_inicio), "d MMM yyyy", { locale: es })}
+            {format(fechaLocal(plan.fecha_inicio), "d MMM yyyy", { locale: es })}
             {plan.psicologo_nombre ? ` · ${plan.psicologo_nombre}` : ""}
           </p>
         </div>

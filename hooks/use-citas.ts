@@ -43,9 +43,11 @@ async function validarContraHorario(fechaInicio: string, fechaFin: string) {
 
   const inicio = new Date(fechaInicio);
   const fin = new Date(fechaFin);
-  const dia = DIAS_SEMANA[inicio.getDay()];
+  const dia = DIAS_SEMANA[inicio.getDay()]!;
   if (config.dias_laborales && !config.dias_laborales.includes(dia)) {
-    throw new Error("Ese día no es laboral según la configuración.");
+    throw new Error(
+      `El ${dia === "sabado" ? "sábado" : dia === "miercoles" ? "miércoles" : dia} no está marcado como día de atención. Actívalo en Configuración → Consultorio.`,
+    );
   }
   const hhmm = (d: Date) => d.toTimeString().slice(0, 5);
   if (config.horario_inicio && hhmm(inicio) < config.horario_inicio.slice(0, 5)) {

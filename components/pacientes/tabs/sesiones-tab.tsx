@@ -35,6 +35,7 @@ import {
   HUMOR_OPCIONES,
 } from "@/lib/catalogos";
 import { sesionSchema, type SesionInput } from "@/lib/validations/sesion.schema";
+import { fechaLocal, hoyISO } from "@/lib/fechas";
 
 function sesionAInput(s: Sesion): Partial<SesionInput> {
   return {
@@ -88,7 +89,7 @@ export function SesionForm({
       psicologo_id: inicial?.psicologo_id ?? psicologoSugerido ?? "",
       cita_id: inicial?.cita_id ?? citaId ?? "",
       fecha_sesion:
-        inicial?.fecha_sesion ?? new Date().toISOString().slice(0, 10),
+        inicial?.fecha_sesion ?? hoyISO(),
       area_trabajo: inicial?.area_trabajo,
       objetivos_sesion: inicial?.objetivos_sesion ?? "",
       desarrollo_sesion: inicial?.desarrollo_sesion ?? "",
@@ -340,7 +341,7 @@ export function SesionesTab({ paciente }: { paciente: PacienteDetalle }) {
               <p className="flex items-center gap-2 text-sm font-bold text-luda-gris">
                 Sesión #{s.numero_sesion}
                 <span className="font-normal capitalize text-luda-gris-light">
-                  · {format(new Date(s.fecha_sesion), "d 'de' MMM yyyy", { locale: es })}
+                  · {format(fechaLocal(s.fecha_sesion), "d 'de' MMM yyyy", { locale: es })}
                 </span>
                 {s.borrador && (
                   <span className="rounded-full bg-yellow-50 px-2 py-0.5 text-[10px] font-semibold text-yellow-700">

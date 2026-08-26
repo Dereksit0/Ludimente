@@ -17,6 +17,7 @@ import type { PortalCita, PortalSolicitud } from "@/lib/portal/data";
 import { TIPO_CITA_LABEL } from "@/types/app.types";
 
 import { confirmarCitaPortal, solicitarCitaPortal } from "../../app/portal/actions";
+import { fechaLocal } from "@/lib/fechas";
 
 const ESTADO_SOLICITUD: Record<
   string,
@@ -135,7 +136,7 @@ export function PortalCitas({
                     <p className="min-w-0 text-xs text-luda-gris-light">
                       Solicitaste una cita
                       {s.fechaPreferida
-                        ? ` para el ${format(new Date(s.fechaPreferida), "d 'de' MMM", { locale: es })}`
+                        ? ` para el ${format(fechaLocal(s.fechaPreferida), "d 'de' MMM", { locale: es })}`
                         : ""}
                     </p>
                     <span

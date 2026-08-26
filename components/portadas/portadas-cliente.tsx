@@ -25,7 +25,7 @@ import {
   useGuardarPortada,
   type PortadaItem,
 } from "@/hooks/use-portadas";
-import { edadLegible, fechaCorta } from "@/lib/fechas";
+import { edadLegible, fechaCorta, hoyISO } from "@/lib/fechas";
 import { imprimirPortada, type CampoPortada } from "@/lib/print-portada";
 
 /** Títulos de informe que el consultorio usa con más frecuencia. */
@@ -64,7 +64,7 @@ const FORM_VACIO: FormPortada = {
   grado: "",
   escuela: "",
   evaluadores: [],
-  fecha_informe: new Date().toISOString().slice(0, 10),
+  fecha_informe: hoyISO(),
   numero_expediente: "",
   campos_extra: [],
   notas: "",
@@ -208,7 +208,7 @@ export function PortadasCliente() {
                 setEditando({
                   valores: {
                     ...itemAForm(p),
-                    fecha_informe: new Date().toISOString().slice(0, 10),
+                    fecha_informe: hoyISO(),
                   },
                 })
               }

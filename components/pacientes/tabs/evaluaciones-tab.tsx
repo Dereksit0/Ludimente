@@ -29,6 +29,7 @@ import {
 import { imprimirEvaluacion } from "@/lib/print-evaluacion";
 import { createClient } from "@/lib/supabase/client";
 import type { EvaluacionInput } from "@/lib/validations/evaluacion.schema";
+import { fechaLocal } from "@/lib/fechas";
 
 const tipoLabel = (v: string) =>
   TIPO_PRUEBA_OPCIONES.find((t) => t.value === v)?.label ?? v;
@@ -142,7 +143,7 @@ export function EvaluacionesTab({ paciente }: { paciente: PacienteDetalle }) {
                 {tipoLabel(e.tipo_prueba)}
               </p>
               <p className="text-xs text-luda-gris-light">
-                {format(new Date(e.fecha_aplicacion), "d 'de' MMM yyyy", { locale: es })}
+                {format(fechaLocal(e.fecha_aplicacion), "d 'de' MMM yyyy", { locale: es })}
                 {e.ci_total != null && ` · CI ${e.ci_total}`}
               </p>
             </div>

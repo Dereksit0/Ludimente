@@ -42,6 +42,18 @@ import {
   useGuardarConfiguracion,
   type Configuracion,
 } from "@/hooks/use-configuracion";
+import { hoyISO } from "@/lib/fechas";
+
+/** Días de la semana como los guarda `configuracion.dias_laborales`. */
+const DIAS_SEMANA = [
+  { valor: "lunes", label: "Lunes" },
+  { valor: "martes", label: "Martes" },
+  { valor: "miercoles", label: "Miércoles" },
+  { valor: "jueves", label: "Jueves" },
+  { valor: "viernes", label: "Viernes" },
+  { valor: "sabado", label: "Sábado" },
+  { valor: "domingo", label: "Domingo" },
+] as const;
 
 function ConsultorioTab() {
   const { data: config, isLoading } = useConfiguracion();
@@ -71,6 +83,7 @@ function ConsultorioTab() {
       horario_fin: String(fd.get("horario_fin") ?? ""),
       duracion_sesion_mins: Number(fd.get("duracion_sesion_mins") ?? 50),
       precio_sesion_default: Number(fd.get("precio_sesion_default") ?? 0),
+      dias_laborales: fd.getAll("dias_laborales").map(String),
     };
     try {
       await guardar.mutateAsync({ id: config!.id, cambios });
@@ -141,6 +154,34 @@ function ConsultorioTab() {
               <Input type="number" step="0.01" name="precio_sesion_default" defaultValue={config.precio_sesion_default ?? 0} />
             </Campo>
           </div>
+          <div className="space-y-1.5">
+            <p className="text-sm font-semibold text-luda-gris">
+              Días en que se atiende
+            </p>
+            <div className="flex flex-wrap gap-x-5 gap-y-2">
+              {DIAS_SEMANA.map((d) => (
+                <label
+                  key={d.valor}
+                  className="flex cursor-pointer items-center gap-2 text-sm text-luda-gris"
+                >
+                  <input
+                    type="checkbox"
+                    name="dias_laborales"
+                    value={d.valor}
+                    defaultChecked={(config.dias_laborales ?? []).includes(
+                      d.valor,
+                    )}
+                    className="h-4 w-4 accent-luda-lila"
+                  />
+                  {d.label}
+                </label>
+              ))}
+            </div>
+            <p className="text-xs text-luda-gris-light">
+              Solo se pueden agendar citas en los días marcados.
+            </p>
+          </div>
+
           <p className="text-xs text-luda-gris-light">
             Cada tipo de cita tiene su propia tarifa en la pestaña{" "}
             <span className="font-semibold">Tarifas</span>. Este precio general solo
@@ -215,7 +256,7 @@ function MembreteCard({ config }: { config: Configuracion }) {
                   "Lic. Arely Quezada Saldaña",
                   "L.E.E. Susana Sánchez González",
                 ],
-                fecha_informe: new Date().toISOString().slice(0, 10),
+                fecha_informe: hoyISO(),
                 numero_expediente: "EXP-0000",
               },
               config,
@@ -820,7 +861,7 @@ function RespaldoTab() {
       .select("numero_expediente, nombre, apellido_paterno, apellido_materno, fecha_nacimiento, estatus, fecha_ingreso");
     setTrabajando(false);
     descargarCSV(
-      `pacientes-${new Date().toISOString().slice(0, 10)}.csv`,
+      `pacientes-${hoyISO()}.csv`,
       ["Expediente", "Nombre", "Ap. paterno", "Ap. materno", "Nacimiento", "Estatus", "Ingreso"],
       (data ?? []).map((p) => [
         p.numero_expediente,
@@ -843,7 +884,7 @@ function RespaldoTab() {
       .select("concepto, monto_final, estatus, metodo_pago, fecha_pago, created_at");
     setTrabajando(false);
     descargarCSV(
-      `pagos-${new Date().toISOString().slice(0, 10)}.csv`,
+      `pagos-${hoyISO()}.csv`,
       ["Concepto", "Monto", "Estatus", "Método", "Fecha"],
       (data ?? []).map((p) => [
         p.concepto,

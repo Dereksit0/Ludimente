@@ -45,8 +45,9 @@ import {
 } from "@/hooks/use-reportes-progreso";
 import { imprimirReporteProgreso } from "@/lib/print-progreso";
 import { primerError, reporteSchema } from "@/lib/validations/modulos.schema";
+import { hoyISO } from "@/lib/fechas";
 
-const hoy = () => new Date().toISOString().slice(0, 10);
+const hoy = () => hoyISO();
 
 export function ProgresoCliente() {
   const { data: reportes = [], isLoading } = useReportesProgreso();

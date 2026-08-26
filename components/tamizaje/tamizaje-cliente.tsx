@@ -47,8 +47,9 @@ import { imprimirTamizaje } from "@/lib/print-tamizaje";
 import { imprimirPropuesta } from "@/lib/print-propuesta";
 import { generarPropuesta } from "@/lib/propuesta";
 import { createClient } from "@/lib/supabase/client";
+import { hoyISO } from "@/lib/fechas";
 
-const hoy = () => new Date().toISOString().slice(0, 10);
+const hoy = () => hoyISO();
 
 export function TamizajeCliente() {
   const { data: tamizajes = [], isLoading } = useTamizajes();

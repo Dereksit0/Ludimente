@@ -43,11 +43,12 @@ import {
 } from "@/lib/catalogos";
 import { descargarCSV } from "@/lib/csv";
 import { gastoSchema, primerError } from "@/lib/validations/modulos.schema";
+import { hoyISO } from "@/lib/fechas";
 
 const mx = (n: number) =>
   `$${n.toLocaleString("es-MX", { minimumFractionDigits: 2 })}`;
 
-const hoy = () => new Date().toISOString().slice(0, 10);
+const hoy = () => hoyISO();
 
 export function FinanzasCliente() {
   const { data: gastos = [], isLoading } = useGastos();

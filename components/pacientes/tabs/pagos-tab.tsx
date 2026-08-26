@@ -45,6 +45,7 @@ import { imprimirRecibo } from "@/lib/print-recibo";
 import { pagoSchema, type PagoInput } from "@/lib/validations/pago.schema";
 import { ESTATUS_PAGO_CLASES, ESTATUS_PAGO_LABEL } from "@/types/app.types";
 import type { MetodoPago } from "@/types/database.types";
+import { hoyISO } from "@/lib/fechas";
 
 const mx = (n: number) =>
   `$${n.toLocaleString("es-MX", { minimumFractionDigits: 2 })}`;
@@ -52,7 +53,7 @@ const mx = (n: number) =>
 const metodoLabel = (v: string) =>
   METODO_PAGO_OPCIONES.find((m) => m.value === v)?.label ?? v;
 
-const hoy = () => new Date().toISOString().slice(0, 10);
+const hoy = () => hoyISO();
 
 const fechaLegible = (iso: string | null) =>
   iso ? format(new Date(iso), "d 'de' MMMM yyyy", { locale: es }) : null;

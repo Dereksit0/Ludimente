@@ -13,6 +13,7 @@ import { usePlanes } from "@/hooks/use-planes";
 import { ESTATUS_PLAN_CLASES, ESTATUS_PLAN_LABEL } from "@/types/app.types";
 import type { PacienteDetalle } from "@/hooks/use-pacientes";
 import type { EstatusPlan } from "@/types/database.types";
+import { fechaLocal } from "@/lib/fechas";
 
 export function PlanTab({ paciente }: { paciente: PacienteDetalle }) {
   const { data: todos = [], isLoading } = usePlanes();
@@ -60,7 +61,7 @@ export function PlanTab({ paciente }: { paciente: PacienteDetalle }) {
             </div>
             <p className="mt-1.5 text-xs text-luda-gris-light">
               {p.total_objetivos} objetivo(s) ·{" "}
-              {format(new Date(p.fecha_inicio), "d MMM yyyy", { locale: es })}
+              {format(fechaLocal(p.fecha_inicio), "d MMM yyyy", { locale: es })}
             </p>
           </LudaCard>
         </Link>

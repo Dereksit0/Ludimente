@@ -18,6 +18,12 @@ interface ModalProps {
 /** Modal ligero con overlay, cierre por Escape y bloqueo de scroll. */
 export function Modal({ abierto, onCerrar, titulo, className, children }: ModalProps) {
   const panelRef = useRef<HTMLDivElement>(null);
+  // `onCerrar` casi siempre llega como función en línea, así que cambia de
+  // identidad en cada render. Se guarda en un ref para que el efecto del foco
+  // NO se vuelva a ejecutar mientras se escribe: cuando se reejecutaba, el
+  // foco brincaba al botón de cerrar en cada letra.
+  const onCerrarRef = useRef(onCerrar);
+  onCerrarRef.current = onCerrar;
   // El modal se monta vía portal en <body> para escapar de contenedores con
   // backdrop-filter (header/bottom-nav), que rompen el position: fixed.
   const [montado, setMontado] = useState(false);
@@ -36,12 +42,18 @@ export function Modal({ abierto, onCerrar, titulo, className, children }: ModalP
         ) ?? [],
       );
 
-    // Enfocar el primer elemento del modal al abrir.
-    enfocables()[0]?.focus();
+    // Al abrir se enfoca el primer campo, no la X de cerrar (que va antes en
+    // el DOM). Si el contenido ya trae su propio autoFocus, se respeta.
+    if (!panel?.contains(document.activeElement)) {
+      const campos = enfocables().filter(
+        (el) => el.dataset.modalCerrar === undefined,
+      );
+      (campos[0] ?? enfocables()[0])?.focus();
+    }
 
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        onCerrar();
+        onCerrarRef.current();
         return;
       }
       if (e.key === "Tab") {
@@ -66,7 +78,8 @@ export function Modal({ abierto, onCerrar, titulo, className, children }: ModalP
       document.body.style.overflow = "";
       previo?.focus?.();
     };
-  }, [abierto, onCerrar]);
+    // Solo al abrir o cerrar; nunca en cada tecla escrita dentro del modal.
+  }, [abierto]);
 
   if (!abierto || !montado) return null;
 
@@ -94,6 +107,7 @@ export function Modal({ abierto, onCerrar, titulo, className, children }: ModalP
           )}
           <button
             type="button"
+            data-modal-cerrar=""
             onClick={onCerrar}
             aria-label="Cerrar"
             className="ml-auto rounded-lg p-1.5 text-luda-gris-light hover:bg-luda-lila-light"

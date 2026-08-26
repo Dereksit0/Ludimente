@@ -33,6 +33,7 @@ import {
   ESTADO_INVENTARIO_OPCIONES,
 } from "@/lib/catalogos";
 import { itemInventarioSchema, primerError } from "@/lib/validations/modulos.schema";
+import { fechaLocal } from "@/lib/fechas";
 
 export function InventarioCliente() {
   const { data: items = [], isLoading } = useInventario();
@@ -75,7 +76,7 @@ export function InventarioCliente() {
       (i) =>
         i.estado === "prestado" &&
         i.fecha_prestamo &&
-        differenceInCalendarDays(new Date(), new Date(i.fecha_prestamo)) >=
+        differenceInCalendarDays(new Date(), fechaLocal(i.fecha_prestamo)) >=
           DIAS_PRESTAMO,
     );
     return { stockBajo, prestamosVencidos };
@@ -133,7 +134,7 @@ export function InventarioCliente() {
                   (i) =>
                     `${i.nombre}${i.prestado_a ? ` (${i.prestado_a}` : ""}${
                       i.fecha_prestamo
-                        ? `, ${format(new Date(i.fecha_prestamo), "d MMM", { locale: es })})`
+                        ? `, ${format(fechaLocal(i.fecha_prestamo), "d MMM", { locale: es })})`
                         : i.prestado_a
                           ? ")"
                           : ""

@@ -15,6 +15,7 @@ import {
   NIVEL_TAMIZAJE_LABEL,
   TAMIZAJE_AREA_LABEL,
 } from "@/lib/catalogos";
+import { fechaLocal } from "@/lib/fechas";
 
 export function TamizajeTab({ paciente }: { paciente: PacienteDetalle }) {
   const { data: tamizajes = [], isLoading } = useTamizajesPaciente(paciente.id);
@@ -49,7 +50,7 @@ export function TamizajeTab({ paciente }: { paciente: PacienteDetalle }) {
           <LudaCard key={t.id} className="p-4">
             <div className="flex items-center justify-between gap-2">
               <p className="text-sm font-bold text-luda-gris">
-                Tamizaje del {format(new Date(t.fecha), "d 'de' MMM yyyy", { locale: es })}
+                Tamizaje del {format(fechaLocal(t.fecha), "d 'de' MMM yyyy", { locale: es })}
               </p>
             </div>
             {t.observaciones && (

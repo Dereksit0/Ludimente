@@ -56,6 +56,7 @@ import type {
 import { objetivoSchema, primerError } from "@/lib/validations/modulos.schema";
 
 import { BarraAvance } from "./barra-avance";
+import { fechaLocal } from "@/lib/fechas";
 
 export function PlanDetalle({ id }: { id: string }) {
   const router = useRouter();
@@ -178,12 +179,12 @@ export function PlanDetalle({ id }: { id: string }) {
           )}
           <p className="text-luda-gris">
             <span className="font-semibold text-luda-gris-light">Inicio: </span>
-            {format(new Date(plan.fecha_inicio), "d 'de' MMM yyyy", {
+            {format(fechaLocal(plan.fecha_inicio), "d 'de' MMM yyyy", {
               locale: es,
             })}
             {plan.fecha_fin_estimada &&
               ` · Fin estimado: ${format(
-                new Date(plan.fecha_fin_estimada),
+                fechaLocal(plan.fecha_fin_estimada),
                 "d 'de' MMM yyyy",
                 { locale: es },
               )}`}
@@ -436,7 +437,7 @@ function ObjetivoCard({
         </Chip>
         {objetivo.fecha_meta && (
           <span className="text-xs text-luda-gris-light">
-            Meta: {format(new Date(objetivo.fecha_meta), "d MMM yyyy", { locale: es })}
+            Meta: {format(fechaLocal(objetivo.fecha_meta), "d MMM yyyy", { locale: es })}
           </span>
         )}
       </div>
@@ -456,7 +457,7 @@ function ObjetivoCard({
                 className="flex items-center gap-2 text-xs text-luda-gris-light"
               >
                 <span className="shrink-0 font-semibold text-luda-gris">
-                  {format(new Date(s.fecha), "d MMM", { locale: es })} · {s.progreso}%
+                  {format(fechaLocal(s.fecha), "d MMM", { locale: es })} · {s.progreso}%
                 </span>
                 {s.nota && <span className="min-w-0 flex-1">— {s.nota}</span>}
                 <button

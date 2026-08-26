@@ -7,8 +7,9 @@ import { useActualizarPaciente, type PacienteDetalle } from "@/hooks/use-pacient
 import { useRolActual } from "@/hooks/use-rol";
 import { ESTATUS_PACIENTE_OPCIONES } from "@/lib/catalogos";
 import type { EstatusPaciente, TablesUpdate } from "@/types/database.types";
+import { hoyISO } from "@/lib/fechas";
 
-const hoy = () => new Date().toISOString().slice(0, 10);
+const hoy = () => hoyISO();
 
 export function EstatusControl({ paciente }: { paciente: PacienteDetalle }) {
   const { data: rol } = useRolActual();
