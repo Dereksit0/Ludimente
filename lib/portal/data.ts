@@ -51,10 +51,17 @@ export interface PortalReporte {
 }
 
 export interface PortalConsentimiento {
+  id: string;
   titulo: string;
   tipo: string;
+  contenido: string | null;
   firmado: boolean;
   fecha: string | null;
+  firmaData: string | null;
+  firmanteNombre: string | null;
+  firmanteParentesco: string | null;
+  requiereDecision: boolean;
+  decision: string | null;
 }
 
 export interface PortalObjetivo {
@@ -188,15 +195,24 @@ export async function obtenerConsentimientos(
   const db = createAdminClient();
   const { data } = await db
     .from("consentimientos")
-    .select("titulo, tipo, firmado, firmado_at")
+    .select(
+      "id, titulo, tipo, contenido, firmado, firmado_at, firma_data, firmante_nombre, firmante_parentesco, requiere_decision, decision",
+    )
     .eq("paciente_id", pacienteId)
     .order("created_at", { ascending: false });
 
   return (data ?? []).map((c) => ({
+    id: c.id,
     titulo: c.titulo,
     tipo: c.tipo,
+    contenido: c.contenido,
     firmado: c.firmado,
     fecha: c.firmado_at,
+    firmaData: c.firmado ? c.firma_data : null,
+    firmanteNombre: c.firmante_nombre,
+    firmanteParentesco: c.firmante_parentesco,
+    requiereDecision: c.requiere_decision,
+    decision: c.decision,
   }));
 }
 

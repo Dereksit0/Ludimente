@@ -5,7 +5,6 @@ import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import {
   BookOpen,
-  FileSignature,
   FileText,
   LogOut,
   Package,
@@ -38,6 +37,7 @@ import {
 import { leerSesionPortal } from "@/lib/portal/session";
 import { LogoLudimente } from "@/components/ui/logo-ludimente";
 import { PortalCitas } from "@/components/portal/portal-citas";
+import { PortalConsentimientos } from "@/components/portal/portal-consentimientos";
 import { PortalGraficasAvance } from "@/components/portal/portal-graficas";
 import { PortalPagos } from "@/components/portal/portal-pagos";
 import { PortalReportes } from "@/components/portal/portal-reportes";
@@ -296,42 +296,11 @@ export default async function PortalInicioPage() {
           config={configRecibos}
         />
 
-        {/* Consentimientos */}
-        <LudaCard>
-          <LudaCardHeader>
-            <LudaCardTitle className="flex items-center gap-2">
-              <FileSignature className="h-5 w-5 text-luda-lila-dark" />{" "}
-              Consentimientos
-            </LudaCardTitle>
-          </LudaCardHeader>
-          <LudaCardContent className="space-y-2">
-            {consentimientos.length === 0 ? (
-              <p className="text-sm text-luda-gris-light">
-                No hay consentimientos registrados.
-              </p>
-            ) : (
-              consentimientos.map((c, i) => (
-                <div
-                  key={i}
-                  className="flex items-center justify-between gap-3 rounded-xl bg-luda-fondo px-4 py-3"
-                >
-                  <p className="min-w-0 truncate text-sm font-semibold text-luda-gris">
-                    {c.titulo}
-                  </p>
-                  <span
-                    className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                      c.firmado
-                        ? "bg-green-50 text-green-700"
-                        : "bg-yellow-50 text-yellow-700"
-                    }`}
-                  >
-                    {c.firmado ? "Firmado" : "Pendiente de firma"}
-                  </span>
-                </div>
-              ))
-            )}
-          </LudaCardContent>
-        </LudaCard>
+        <PortalConsentimientos
+          consentimientos={consentimientos}
+          pacienteNombre={sesion.pac}
+          config={configRecibos}
+        />
 
         {/* Recursos para casa */}
         {recursos.length > 0 && (

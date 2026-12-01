@@ -1,4 +1,3 @@
-import type { ConsentimientoListItem } from "@/hooks/use-consentimientos";
 import { TIPO_CONSENTIMIENTO_LABEL } from "@/lib/catalogos";
 import {
   abrirDocumentoMembretado,
@@ -9,9 +8,25 @@ import {
 const fecha = (d?: string | null) =>
   d ? new Date(d).toLocaleDateString("es-MX") : "";
 
+/** Campos que necesita la hoja imprimible (sirve para el sistema y el portal). */
+export interface ConsentimientoImprimible {
+  titulo: string;
+  tipo: string;
+  contenido: string | null;
+  firmado: boolean;
+  firma_data: string | null;
+  firmante_nombre: string | null;
+  firmante_parentesco: string | null;
+  firmado_at: string | null;
+  requiere_decision: boolean;
+  decision: string | null;
+  paciente_nombre: string;
+  expediente: string;
+}
+
 /** Abre una ventana imprimible con el consentimiento membretado y su firma. */
 export function imprimirConsentimiento(
-  c: ConsentimientoListItem,
+  c: ConsentimientoImprimible,
   config?: ConfigMembrete,
 ) {
   const firmaHtml =
@@ -31,7 +46,7 @@ export function imprimirConsentimiento(
   <p class="lm-doc-title">${esc(c.titulo)}</p>
   <p class="lm-doc-sub">${esc(TIPO_CONSENTIMIENTO_LABEL[c.tipo] ?? c.tipo)} · ${esc(
     c.paciente_nombre,
-  )} · Expediente ${esc(c.expediente)}</p>
+  )}${c.expediente ? ` · Expediente ${esc(c.expediente)}` : ""}</p>
 
   <p class="lm-texto" style="white-space:pre-line;line-height:1.7;margin-top:14px">${esc(
     c.contenido ?? "",
