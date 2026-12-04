@@ -11,6 +11,7 @@ import {
 } from "date-fns";
 import { es } from "date-fns/locale";
 
+import { terapeutasDe } from "@/lib/terapeutas";
 import { createClient } from "@/lib/supabase/client";
 import {
   ESTATUS_CITA_LABEL,
@@ -77,10 +78,14 @@ export function useReportes(filtros: FiltrosReportes = {}) {
 
       let pacQ = supabase
         .from("pacientes")
-        .select("id, nombre, apellido_paterno, estatus, psicologo_asignado_id, diagnostico_principal, fecha_ingreso");
-      if (filtros.psicologoId) pacQ = pacQ.eq("psicologo_asignado_id", filtros.psicologoId);
+        .select("id, nombre, apellido_paterno, estatus, psicologo_asignado_id, terapeutas_compartidos, diagnostico_principal, fecha_ingreso");
+      if (filtros.psicologoId) {
+        pacQ = pacQ.or(
+          `psicologo_asignado_id.eq.${filtros.psicologoId},terapeutas_compartidos.cs.{${filtros.psicologoId}}`,
+        );
+      }
 
-      const [cit, pac, pag, perf, cfg] = await Promise.all([
+      const [cit, pac, pag, abo, perf, cfg] = await Promise.all([
         citasQ,
         pacQ,
         supabase
@@ -88,6 +93,12 @@ export function useReportes(filtros: FiltrosReportes = {}) {
           .select("monto_final, fecha_pago, estatus, metodo_pago, cita_id")
           .gte("fecha_pago", desde.toISOString())
           .lte("fecha_pago", hasta.toISOString()),
+        supabase
+          .from("abonos")
+          .select("monto, fecha, metodo_pago")
+          .is("pago_id", null)
+          .gte("fecha", desde.toISOString())
+          .lte("fecha", hasta.toISOString()),
         supabase.from("profiles").select("id, full_name, role, activo"),
         supabase
           .from("configuracion")
@@ -194,6 +205,16 @@ export function useReportes(filtros: FiltrosReportes = {}) {
         const claveTipo = tipo ? (TIPO_CITA_LABEL[tipo] ?? tipo) : "Sin cita asociada";
         tipoCitaCount[claveTipo] = (tipoCitaCount[claveTipo] ?? 0) + monto;
       }
+      // Abonos de paquetes: ingreso cobrado, sin cita asociada.
+      for (const a of abo.data ?? []) {
+        const key = format(new Date(a.fecha), "yyyy-MM");
+        const monto = Number(a.monto);
+        ingresoPorKey[key] = (ingresoPorKey[key] ?? 0) + monto;
+        ingresosRango += monto;
+        metodoCount[a.metodo_pago as MetodoPago] =
+          (metodoCount[a.metodo_pago as MetodoPago] ?? 0) + monto;
+        tipoCitaCount["Paquetes"] = (tipoCitaCount["Paquetes"] ?? 0) + monto;
+      }
       for (const p of pacientes) {
         if (!p.fecha_ingreso) continue;
         const key = format(new Date(p.fecha_ingreso), "yyyy-MM");
@@ -218,9 +239,10 @@ export function useReportes(filtros: FiltrosReportes = {}) {
       // Pacientes por terapeuta
       const terapCount: Record<string, number> = {};
       for (const p of pacientes) {
-        if (!p.psicologo_asignado_id) continue;
-        const nombre = perfMap.get(p.psicologo_asignado_id) ?? "—";
-        terapCount[nombre] = (terapCount[nombre] ?? 0) + 1;
+        for (const id of terapeutasDe(p)) {
+          const nombre = perfMap.get(id) ?? "—";
+          terapCount[nombre] = (terapCount[nombre] ?? 0) + 1;
+        }
       }
       const pacientesPorTerapeuta = Object.entries(terapCount).map(
         ([nombre, total]) => ({ nombre, total }),

@@ -92,7 +92,7 @@ export function ExpedienteHeader({ paciente }: { paciente: PacienteDetalle }) {
                   foto={null}
                   size={18}
                 />
-                {paciente.psicologo.full_name}
+                {paciente.terapeutasNombres}
               </span>
             )}
             {paciente.diagnostico_principal && (

@@ -1,7 +1,8 @@
 import { z } from "zod";
 
 export const pagoSchema = z.object({
-  concepto: z.string().min(1, "Escribe el concepto"),
+  concepto: z.string().min(1, "Elige el paquete o concepto"),
+  paquete_paciente_id: z.string().optional(),
   monto: z.coerce.number().positive("El monto debe ser mayor a 0"),
   descuento: z.coerce.number().min(0).default(0),
   metodo_pago: z.enum([

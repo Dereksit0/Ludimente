@@ -220,6 +220,7 @@ export interface Database {
           medicamentos: string | null;
           informacion_medica: string | null;
           antecedentes: string | null;
+          terapeutas_compartidos: string[];
           created_by: string | null;
         } & Timestamps;
         Insert: {
@@ -246,6 +247,7 @@ export interface Database {
           medicamentos?: string | null;
           informacion_medica?: string | null;
           antecedentes?: string | null;
+          terapeutas_compartidos?: string[];
           created_by?: string | null;
         };
         Update: Partial<Database["public"]["Tables"]["pacientes"]["Insert"]>;
@@ -325,6 +327,52 @@ export interface Database {
           created_by?: string | null;
         };
         Update: Partial<Database["public"]["Tables"]["formatos_llenados"]["Insert"]>;
+        Relationships: [];
+      };
+      entrevistas_iniciales: {
+        Row: {
+          id: string;
+          paciente_id: string;
+          datos: Json;
+          estatus: "borrador" | "por_revisar" | "completa";
+          firma_informante: string | null;
+          created_by: string | null;
+        } & Timestamps;
+        Insert: {
+          id?: string;
+          paciente_id: string;
+          datos?: Json;
+          estatus?: "borrador" | "por_revisar" | "completa";
+          firma_informante?: string | null;
+          created_by?: string | null;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["entrevistas_iniciales"]["Insert"]
+        >;
+        Relationships: [];
+      };
+      informes_psicopedagogicos: {
+        Row: {
+          id: string;
+          paciente_id: string;
+          secciones: Json;
+          evaluadoras: string[];
+          compartido_portal: boolean;
+          estatus: "borrador" | "final";
+          created_by: string | null;
+        } & Timestamps;
+        Insert: {
+          id?: string;
+          paciente_id: string;
+          secciones?: Json;
+          evaluadoras?: string[];
+          compartido_portal?: boolean;
+          estatus?: "borrador" | "final";
+          created_by?: string | null;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["informes_psicopedagogicos"]["Insert"]
+        >;
         Relationships: [];
       };
       portadas_informe: {
@@ -616,6 +664,7 @@ export interface Database {
           fecha_pago: string | null;
           referencia: string | null;
           notas: string | null;
+          paquete_paciente_id: string | null;
           created_by: string | null;
         } & Timestamps;
         Insert: {
@@ -630,6 +679,7 @@ export interface Database {
           fecha_pago?: string | null;
           referencia?: string | null;
           notas?: string | null;
+          paquete_paciente_id?: string | null;
           created_by?: string | null;
         };
         Update: Partial<Database["public"]["Tables"]["pagos"]["Insert"]>;
@@ -760,6 +810,11 @@ export interface Database {
           precio_total: number;
           fecha: string | null;
           notas: string | null;
+          modalidad: "mensual" | "quincenal";
+          fecha_inicio: string | null;
+          fecha_corte: string | null;
+          renovacion_automatica: boolean;
+          renovado_de: string | null;
           created_by: string | null;
           created_at: string;
         };
@@ -773,6 +828,11 @@ export interface Database {
           precio_total: number;
           fecha?: string | null;
           notas?: string | null;
+          modalidad?: "mensual" | "quincenal";
+          fecha_inicio?: string | null;
+          fecha_corte?: string | null;
+          renovacion_automatica?: boolean;
+          renovado_de?: string | null;
           created_by?: string | null;
           created_at?: string;
         };
@@ -784,6 +844,7 @@ export interface Database {
       abonos: {
         Row: {
           id: string;
+          pago_id: string | null;
           paquete_paciente_id: string;
           monto: number;
           metodo_pago: string;
@@ -794,6 +855,7 @@ export interface Database {
         };
         Insert: {
           id?: string;
+          pago_id?: string | null;
           paquete_paciente_id: string;
           monto: number;
           metodo_pago?: string;
@@ -1155,9 +1217,13 @@ export interface Database {
         Args: { p_paciente_id: string };
         Returns: undefined;
       };
-      generar_cobro_cita: {
-        Args: { p_cita_id: string; p_paciente_id: string; p_concepto: string };
-        Returns: undefined;
+      renovar_paquetes: {
+        Args: Record<string, never>;
+        Returns: number;
+      };
+      completar_cita: {
+        Args: { p_cita_id: string };
+        Returns: string;
       };
     };
     Enums: { [_ in never]: never };

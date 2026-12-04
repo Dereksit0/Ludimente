@@ -34,7 +34,7 @@ export function PacienteCard({ paciente }: { paciente: PacienteListItem }) {
                 className="inline-block h-2.5 w-2.5 shrink-0 rounded-full"
                 style={{ backgroundColor: paciente.psicologo.color_agenda }}
               />
-              <span className="truncate">{paciente.psicologo.full_name}</span>
+              <span className="truncate">{paciente.terapeutasNombres}</span>
             </span>
           )}
         </div>

@@ -29,7 +29,6 @@ import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { LudaBadge } from "@/components/ui/luda-badge";
 import { Modal } from "@/components/ui/modal";
-import { RedactarBoton } from "@/components/ui/redactar-boton";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -197,15 +196,13 @@ export function AgendaCliente() {
 
   async function guardar(valores: CitaInput) {
     try {
+      // Guardar la cita (nueva o editada) y, si aplica, sus repeticiones.
       if (editando) {
         await actualizar.mutateAsync({ id: editando.id, input: valores });
-        toast.success("Cita actualizada");
-        cerrarForm();
-        return;
+      } else {
+        await crear.mutateAsync(valores);
       }
-      // Crear la primera y, si aplica, las repeticiones semanales.
-      await crear.mutateAsync(valores);
-      let creadas = 1;
+      let creadas = editando ? 0 : 1;
       let omitidas = 0;
       for (let i = 1; i <= repetirSemanas; i++) {
         const base = new Date(`${valores.fecha}T00:00:00`);
@@ -217,10 +214,11 @@ export function AgendaCliente() {
           omitidas++;
         }
       }
+      const hecho = editando ? "Cita actualizada" : "Cita creada";
       toast.success(
         repetirSemanas > 0
-          ? `${creadas} cita(s) creada(s)${omitidas ? `, ${omitidas} omitida(s) por empalme` : ""}`
-          : "Cita creada",
+          ? `${editando ? "Cita actualizada, " : ""}${creadas} cita(s) creada(s)${omitidas ? `, ${omitidas} omitida(s) por empalme u horario` : ""}`
+          : hecho,
       );
       cerrarForm();
     } catch (e) {
@@ -320,18 +318,22 @@ export function AgendaCliente() {
     }
   }
 
-  async function completarYcobrar(c: CitaConRelaciones) {
+  async function completarCita(c: CitaConRelaciones) {
     try {
-      await completar.mutateAsync({
-        citaId: c.id,
-        pacienteId: c.paciente_id,
-        concepto: TIPO_CITA_LABEL[c.tipo] ?? "Sesión",
-      });
+      const resultado = await completar.mutateAsync({ citaId: c.id });
       setDetalle(null);
       // Sin paciente registrado no hay expediente al cual ligar una nota clínica.
-      if (c.paciente_id) {
-        setNotaPara(c);
-        toast.success("Cita completada. Se generó un cobro pendiente.");
+      if (c.paciente_id) setNotaPara(c);
+      if (resultado === "descontada") {
+        toast.success("Cita completada. Se descontó una sesión del paquete.");
+      } else if (resultado === "paquete_agotado") {
+        toast.warning(
+          "Cita completada, pero el paquete ya no tiene sesiones disponibles.",
+        );
+      } else if (resultado === "sin_paquete") {
+        toast.warning(
+          "Cita completada. El paciente no tiene un paquete vigente al cual descontar.",
+        );
       } else {
         toast.success("Cita completada.");
       }
@@ -446,8 +448,7 @@ export function AgendaCliente() {
         onCerrar={cerrarForm}
         titulo={editando ? "Editar cita" : "Nueva cita"}
       >
-        {!editando && (
-          <div className="mb-4 flex items-center justify-between gap-3 rounded-xl bg-luda-fondo px-3 py-2">
+        <div className="mb-4 flex items-center justify-between gap-3 rounded-xl bg-luda-fondo px-3 py-2">
             <label htmlFor="repetir" className="text-sm font-semibold text-luda-gris">
               Repetir semanalmente
             </label>
@@ -463,8 +464,7 @@ export function AgendaCliente() {
               <option value="7">7 semanas más</option>
               <option value="11">11 semanas más</option>
             </Select>
-          </div>
-        )}
+        </div>
         <CitaForm
           citaId={editando?.id}
           inicial={editando ? citaAInput(editando) : inicialNueva}
@@ -539,8 +539,8 @@ export function AgendaCliente() {
                 </Button>
               )}
               {(detalle.estatus === "programada" || detalle.estatus === "confirmada") && (
-                <Button size="sm" variant="outline" onClick={() => completarYcobrar(detalle)}>
-                  {detalle.paciente_id ? "Completar y cobrar" : "Completar"}
+                <Button size="sm" variant="outline" onClick={() => completarCita(detalle)}>
+                  Completar
                 </Button>
               )}
               {(detalle.estatus === "programada" || detalle.estatus === "confirmada") && (
@@ -607,11 +607,6 @@ export function AgendaCliente() {
                 : "Nota de la inasistencia (opcional)…"
             }
             autoFocus
-          />
-          <RedactarBoton
-            valor={motivoTexto}
-            contexto="Motivo de cancelación o inasistencia a una cita"
-            onRedactado={setMotivoTexto}
           />
           <div className="flex justify-end gap-2">
             <Button type="button" variant="ghost" onClick={() => setMotivoPara(null)}>

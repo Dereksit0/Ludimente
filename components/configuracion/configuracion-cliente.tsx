@@ -14,10 +14,8 @@ import {
   useCrearPaquete,
   useEliminarPaquete,
 } from "@/hooks/use-paquetes";
-import { useGuardarPrecioCita, usePreciosCitas } from "@/hooks/use-precios-citas";
 import { createClient } from "@/lib/supabase/client";
 import { descargarCSV } from "@/lib/csv";
-import { TIPO_CITA_OPCIONES } from "@/lib/catalogos";
 import { imprimirHojaEjemplo } from "@/lib/print-membrete";
 import { imprimirPortada } from "@/lib/print-portada";
 import {
@@ -27,7 +25,6 @@ import {
   subirArchivo,
   urlPublica,
 } from "@/lib/storage";
-import type { TipoCita } from "@/types/database.types";
 
 import { UsuariosPanel } from "@/components/configuracion/usuarios-panel";
 import { Campo } from "@/components/pacientes/form-nuevo-paciente/campo";
@@ -82,7 +79,6 @@ function ConsultorioTab() {
       horario_inicio: String(fd.get("horario_inicio") ?? ""),
       horario_fin: String(fd.get("horario_fin") ?? ""),
       duracion_sesion_mins: Number(fd.get("duracion_sesion_mins") ?? 50),
-      precio_sesion_default: Number(fd.get("precio_sesion_default") ?? 0),
       dias_laborales: fd.getAll("dias_laborales").map(String),
     };
     try {
@@ -139,8 +135,8 @@ function ConsultorioTab() {
         </LudaCard>
 
         <LudaCard className="space-y-4 p-5">
-          <h3 className="font-bold text-luda-gris">Agenda y tarifas</h3>
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+          <h3 className="font-bold text-luda-gris">Agenda</h3>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <Campo label="Horario inicio">
               <Input type="time" name="horario_inicio" defaultValue={config.horario_inicio ?? "09:00"} />
             </Campo>
@@ -149,9 +145,6 @@ function ConsultorioTab() {
             </Campo>
             <Campo label="Duración sesión (min)">
               <Input type="number" name="duracion_sesion_mins" defaultValue={config.duracion_sesion_mins ?? 50} />
-            </Campo>
-            <Campo label="Precio general (respaldo)">
-              <Input type="number" step="0.01" name="precio_sesion_default" defaultValue={config.precio_sesion_default ?? 0} />
             </Campo>
           </div>
           <div className="space-y-1.5">
@@ -183,9 +176,8 @@ function ConsultorioTab() {
           </div>
 
           <p className="text-xs text-luda-gris-light">
-            Cada tipo de cita tiene su propia tarifa en la pestaña{" "}
-            <span className="font-semibold">Tarifas</span>. Este precio general solo
-            se usa como respaldo si un tipo no tiene tarifa configurada.
+            El consultorio no cobra por sesión: el cobro se define con los
+            paquetes de la pestaña <span className="font-semibold">Paquetes</span>.
           </p>
         </LudaCard>
 
@@ -215,7 +207,7 @@ function MembreteCard({ config }: { config: Configuracion }) {
       <div>
         <h3 className="font-bold text-luda-gris">Identidad impresa</h3>
         <p className="mt-1 text-xs text-luda-gris-light">
-          Formatos, evaluaciones, consentimientos, reportes, recibos y portadas
+          Formatos, consentimientos, reportes, recibos y portadas
           se imprimen sobre la hoja membretada de Ludimente. Sube aquí los
           archivos oficiales para que salgan idénticos a tu papelería.
         </p>
@@ -770,86 +762,6 @@ function PaquetesCatalogoTab() {
   );
 }
 
-function TarifasCitasTab() {
-  const { data: precios = [], isLoading } = usePreciosCitas();
-  const guardar = useGuardarPrecioCita();
-  const [valores, setValores] = useState<Record<string, number>>({});
-
-  const precioDe = (tipo: string) => {
-    if (valores[tipo] !== undefined) return valores[tipo];
-    const encontrado = precios.find((p) => p.tipo === tipo);
-    return encontrado ? Number(encontrado.precio) : 0;
-  };
-
-  async function guardarTodo(e: React.FormEvent) {
-    e.preventDefault();
-    try {
-      await Promise.all(
-        TIPO_CITA_OPCIONES.map((t) =>
-          guardar.mutateAsync({
-            tipo: t.value as TipoCita,
-            precio: precioDe(t.value),
-          }),
-        ),
-      );
-      toast.success("Tarifas actualizadas");
-      setValores({});
-    } catch {
-      toast.error("No se pudieron guardar todas las tarifas");
-    }
-  }
-
-  return (
-    <form onSubmit={guardarTodo} className="space-y-4">
-      <LudaCard className="space-y-1 p-5">
-        <h3 className="font-bold text-luda-gris">Tarifa por tipo de cita</h3>
-        <p className="text-sm text-luda-gris-light">
-          Pon en $0 los tipos que no se cobran (por ejemplo, las entrevistas).
-        </p>
-      </LudaCard>
-
-      {isLoading && <p className="text-sm text-luda-gris-light">Cargando…</p>}
-
-      <div className="space-y-2">
-        {TIPO_CITA_OPCIONES.map((t) => (
-          <LudaCard
-            key={t.value}
-            className="flex flex-wrap items-center justify-between gap-3 p-3"
-          >
-            <span className="text-sm font-semibold text-luda-gris">{t.label}</span>
-            <div className="flex items-center gap-1.5">
-              <span className="text-sm text-luda-gris-light">$</span>
-              <Input
-                type="number"
-                step="0.01"
-                min={0}
-                className="h-9 w-28"
-                value={precioDe(t.value)}
-                onChange={(e) =>
-                  setValores((prev) => ({
-                    ...prev,
-                    [t.value]: Number(e.target.value),
-                  }))
-                }
-              />
-            </div>
-          </LudaCard>
-        ))}
-      </div>
-
-      <Button type="submit" disabled={guardar.isPending}>
-        {guardar.isPending ? (
-          <>
-            <Loader2 className="animate-spin" /> Guardando…
-          </>
-        ) : (
-          "Guardar tarifas"
-        )}
-      </Button>
-    </form>
-  );
-}
-
 function RespaldoTab() {
   const [trabajando, setTrabajando] = useState(false);
 
@@ -946,17 +858,13 @@ export function ConfiguracionCliente() {
       <Tabs defaultValue="consultorio">
         <TabsList>
           <TabsTrigger value="consultorio">Consultorio</TabsTrigger>
-          <TabsTrigger value="tarifas">Tarifas</TabsTrigger>
           <TabsTrigger value="usuarios">Usuarios</TabsTrigger>
-          <TabsTrigger value="paquetes">Paquetes</TabsTrigger>
+          <TabsTrigger value="paquetes">Paquetes y planes</TabsTrigger>
           <TabsTrigger value="auditoria">Auditoría</TabsTrigger>
           <TabsTrigger value="respaldo">Respaldo</TabsTrigger>
         </TabsList>
         <TabsContent value="consultorio">
           <ConsultorioTab />
-        </TabsContent>
-        <TabsContent value="tarifas">
-          <TarifasCitasTab />
         </TabsContent>
         <TabsContent value="usuarios">
           <UsuariosPanel />

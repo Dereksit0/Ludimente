@@ -27,8 +27,11 @@ import { Modal } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
 import { useConfiguracion } from "@/hooks/use-configuracion";
 import { useCobranza, useMarcarPago, type PagoCobranza } from "@/hooks/use-cobranza";
+import { usePaquetesDinero } from "@/hooks/use-finanzas";
 import { ESTATUS_PAGO_OPCIONES, METODO_PAGO_OPCIONES } from "@/lib/catalogos";
 import { descargarCSV } from "@/lib/csv";
+import { hoyISO } from "@/lib/fechas";
+import { totalesPaquetes } from "@/lib/paquetes-dinero";
 import {
   DIAS_LIMITE_PAGO,
   INTERES_MORATORIO_PCT,
@@ -48,6 +51,7 @@ function diasPendiente(p: PagoCobranza): number {
 
 export function CobranzaCliente() {
   const { data: pagos = [], isLoading } = useCobranza();
+  const { data: dineroPaquetes } = usePaquetesDinero();
   const { data: config } = useConfiguracion();
   const marcar = useMarcarPago();
   const confirmar = useConfirm();
@@ -89,13 +93,26 @@ export function CobranzaCliente() {
         if (p.fecha_pago && isSameMonth(new Date(p.fecha_pago), ahora))
           ingresosMes += monto;
       }
-      if (p.estatus === "pendiente") {
+      // Los ligados a un paquete ya están en el saldo del paquete.
+      if (p.estatus === "pendiente" && !p.paquete_paciente_id) {
         pendiente += monto;
         if (infoLimitePago(p.created_at).vencido) vencido += monto;
       }
     }
+
+    // Abonos de paquetes: cada uno es dinero cobrado; lo que falta de cada
+    // paquete es dinero por cobrar (y lo vencido, vencido).
+    if (dineroPaquetes) {
+      for (const a of dineroPaquetes.abonos) {
+        totalPagado += a.monto;
+        if (isSameMonth(new Date(a.fecha), ahora)) ingresosMes += a.monto;
+      }
+      const t = totalesPaquetes(dineroPaquetes.paquetes, hoyISO());
+      pendiente += t.porCobrar;
+      vencido += t.vencido;
+    }
     return { ingresosMes, pendiente, totalPagado, vencido };
-  }, [pagos]);
+  }, [pagos, dineroPaquetes]);
 
   async function cambiarEstatus(id: string, estatus: EstatusPago, titulo: string) {
     const ok = await confirmar({

@@ -23,7 +23,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { LudaCard } from "@/components/ui/luda-card";
 import { Modal } from "@/components/ui/modal";
-import { RedactarBoton } from "@/components/ui/redactar-boton";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useConfiguracion } from "@/hooks/use-configuracion";
@@ -334,11 +333,6 @@ function ModalEditarReporte({
             value={resumen}
             onChange={(e) => setResumen(e.target.value)}
           />
-          <RedactarBoton
-            valor={resumen}
-            contexto="Reporte de progreso para padres: resumen del periodo"
-            onRedactado={setResumen}
-          />
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="edit-logros">Logros destacados (opcional)</Label>
@@ -347,11 +341,6 @@ function ModalEditarReporte({
             value={logros}
             onChange={(e) => setLogros(e.target.value)}
           />
-          <RedactarBoton
-            valor={logros}
-            contexto="Reporte de progreso para padres: logros destacados"
-            onRedactado={setLogros}
-          />
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="edit-reco">Recomendaciones para casa (opcional)</Label>
@@ -359,11 +348,6 @@ function ModalEditarReporte({
             id="edit-reco"
             value={recomendaciones}
             onChange={(e) => setRecomendaciones(e.target.value)}
-          />
-          <RedactarBoton
-            valor={recomendaciones}
-            contexto="Reporte de progreso para padres: recomendaciones para casa"
-            onRedactado={setRecomendaciones}
           />
         </div>
         <div className="flex justify-end gap-2 pt-1">
@@ -537,11 +521,6 @@ function ModalNuevoReporte({
             onChange={(e) => setResumen(e.target.value)}
             placeholder="Evolución general del niño/a durante el periodo…"
           />
-          <RedactarBoton
-            valor={resumen}
-            contexto="Reporte de progreso para padres: resumen del periodo"
-            onRedactado={setResumen}
-          />
         </div>
 
         <div className="space-y-1.5">
@@ -551,11 +530,6 @@ function ModalNuevoReporte({
             value={logros}
             onChange={(e) => setLogros(e.target.value)}
           />
-          <RedactarBoton
-            valor={logros}
-            contexto="Reporte de progreso para padres: logros destacados"
-            onRedactado={setLogros}
-          />
         </div>
 
         <div className="space-y-1.5">
@@ -564,11 +538,6 @@ function ModalNuevoReporte({
             id="reco"
             value={recomendaciones}
             onChange={(e) => setRecomendaciones(e.target.value)}
-          />
-          <RedactarBoton
-            valor={recomendaciones}
-            contexto="Reporte de progreso para padres: recomendaciones para casa"
-            onRedactado={setRecomendaciones}
           />
         </div>
 

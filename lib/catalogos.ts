@@ -167,6 +167,9 @@ export const ESTATUS_PAGO_OPCIONES = [
   { value: "reembolsado", label: "Reembolsado" },
 ] as const;
 
+/** Conceptos que se cobran aparte de los paquetes. */
+export const CONCEPTOS_EXTRA = ["Curso de invierno 2026"] as const;
+
 /** Conceptos de pago frecuentes (autocompletado + libre). */
 export const CONCEPTOS_PAGO = [
   "Evaluación inicial",
@@ -238,45 +241,7 @@ export const AREA_TRABAJO_LABEL: Record<string, string> = Object.fromEntries(
   AREA_TRABAJO_OPCIONES.map((a) => [a.value, a.label]),
 );
 
-// ── Tamizaje inicial (evaluación base por áreas) ──
-export const TAMIZAJE_AREAS = [
-  { value: "trazo", label: "Trazo / Grafomotricidad" },
-  { value: "lenguaje", label: "Lenguaje" },
-  { value: "lectura", label: "Lectura" },
-  { value: "escritura", label: "Escritura" },
-  { value: "matematicas", label: "Matemáticas" },
-  { value: "atencion", label: "Atención" },
-  { value: "memoria", label: "Memoria" },
-  { value: "motricidad_fina", label: "Motricidad fina" },
-  { value: "motricidad_gruesa", label: "Motricidad gruesa" },
-  { value: "socioemocional", label: "Socioemocional" },
-  { value: "autonomia", label: "Autonomía" },
-] as const;
-
-export const TAMIZAJE_AREA_LABEL: Record<string, string> = Object.fromEntries(
-  TAMIZAJE_AREAS.map((a) => [a.value, a.label]),
-);
-
-export const NIVEL_TAMIZAJE_OPCIONES = [
-  { value: "no_evaluado", label: "No evaluado" },
-  { value: "no_logrado", label: "No logrado" },
-  { value: "en_proceso", label: "En proceso" },
-  { value: "logrado", label: "Logrado" },
-] as const;
-
-export const NIVEL_TAMIZAJE_LABEL: Record<string, string> = Object.fromEntries(
-  NIVEL_TAMIZAJE_OPCIONES.map((n) => [n.value, n.label]),
-);
-
-/** Clases de color por nivel (heatmap de la vista comparativa). */
-export const NIVEL_TAMIZAJE_CLASES: Record<string, string> = {
-  no_evaluado: "bg-gray-100 text-gray-400",
-  no_logrado: "bg-red-100 text-red-700",
-  en_proceso: "bg-yellow-100 text-yellow-700",
-  logrado: "bg-green-100 text-green-700",
-};
-
-// ── Evaluaciones ──
+// ── Instrumentos de evaluación (hojas de registro de Formatos) ──
 export const TIPO_PRUEBA_OPCIONES = [
   { value: "WISC-V", label: "WISC-V (Inteligencia 6-16)" },
   { value: "WPPSI-IV", label: "WPPSI-IV (Inteligencia 2-7)" },
@@ -294,31 +259,6 @@ export const TIPO_PRUEBA_OPCIONES = [
   { value: "TOUR", label: "Torre (Planificación)" },
   { value: "OTRO", label: "Otro" },
 ] as const;
-
-export const ESTATUS_EVALUACION_OPCIONES = [
-  { value: "pendiente", label: "Pendiente" },
-  { value: "en_proceso", label: "En proceso" },
-  { value: "calificada", label: "Calificada" },
-  { value: "entregada", label: "Entregada" },
-  { value: "archivada", label: "Archivada" },
-] as const;
-
-export const ESTATUS_EVALUACION_LABEL: Record<string, string> =
-  Object.fromEntries(ESTATUS_EVALUACION_OPCIONES.map((e) => [e.value, e.label]));
-
-// ── Biblioteca de recursos ──
-export const CATEGORIA_RECURSO_OPCIONES = [
-  { value: "actividad", label: "Actividad" },
-  { value: "lectura", label: "Lectura" },
-  { value: "juego", label: "Juego" },
-  { value: "video", label: "Video" },
-  { value: "documento", label: "Documento" },
-  { value: "enlace", label: "Enlace" },
-  { value: "ejercicio", label: "Ejercicio" },
-] as const;
-
-export const CATEGORIA_RECURSO_LABEL: Record<string, string> =
-  Object.fromEntries(CATEGORIA_RECURSO_OPCIONES.map((c) => [c.value, c.label]));
 
 // ── Inventario ──
 export const CATEGORIA_INVENTARIO_OPCIONES = [

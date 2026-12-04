@@ -1,5 +1,6 @@
 "use client";
 
+import { terapeutasDe, unirNombres } from "@/lib/terapeutas";
 import { useMemo, useState } from "react";
 
 import { CalendarClock, Pencil, Search, Users } from "lucide-react";
@@ -237,7 +238,15 @@ function ReasignacionSection({ terapeutas }: { terapeutas: Terapeuta[] }) {
               <p className="truncate text-sm font-bold text-luda-gris">
                 {p.nombre}
               </p>
-              <p className="text-xs text-luda-gris-light">{p.expediente}</p>
+              <p className="text-xs text-luda-gris-light">
+                {p.expediente}
+                {p.terapeutas_compartidos.length > 0 &&
+                  ` · Compartido: ${unirNombres(
+                    terapeutasDe(p).flatMap(
+                      (id) => terapeutas.find((t) => t.id === id)?.full_name ?? [],
+                    ),
+                  )}`}
+              </p>
             </div>
             <Select
               value={p.psicologo_asignado_id ?? ""}

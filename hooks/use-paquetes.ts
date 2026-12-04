@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { createClient } from "@/lib/supabase/client";
+import type { ModalidadPago } from "@/lib/paquetes";
 import type { Tables } from "@/types/database.types";
 
 export type Paquete = Tables<"paquetes">;
@@ -98,6 +99,8 @@ export function usePaquetesPaciente(pacienteId: string) {
     enabled: Boolean(pacienteId),
     queryFn: async (): Promise<PaquetePaciente[]> => {
       const supabase = createClient();
+      // Genera los periodos mensuales que falten (renovación automática).
+      await supabase.rpc("renovar_paquetes");
       const { data: asignados, error } = await supabase
         .from("paquetes_paciente")
         .select("*")
@@ -136,7 +139,22 @@ export function usePaquetesPaciente(pacienteId: string) {
 export function useAsignarPaquete(pacienteId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (paquete: Paquete): Promise<void> => {
+    mutationFn: async ({
+      paquete,
+      modalidad,
+      fechaInicio,
+      fechaFin,
+      renovar,
+    }: {
+      paquete: Paquete;
+      modalidad: ModalidadPago;
+      /** Inicio del periodo ("yyyy-mm-dd"). */
+      fechaInicio: string;
+      /** Fin del periodo ("yyyy-mm-dd"). */
+      fechaFin: string;
+      /** Se renueva solo cada mes, con sus pagos y sesiones nuevas. */
+      renovar: boolean;
+    }): Promise<void> => {
       const supabase = createClient();
       const { error } = await supabase.from("paquetes_paciente").insert({
         paciente_id: pacienteId,
@@ -144,11 +162,43 @@ export function useAsignarPaquete(pacienteId: string) {
         nombre: paquete.nombre,
         sesiones_totales: paquete.num_sesiones,
         precio_total: paquete.precio,
+        modalidad,
+        fecha: fechaInicio,
+        fecha_inicio: fechaInicio,
+        fecha_corte: fechaFin,
+        renovacion_automatica: renovar,
       });
       if (error) throw error;
     },
     onSuccess: () =>
       qc.invalidateQueries({ queryKey: paquetesKeys.paciente(pacienteId) }),
+  });
+}
+
+/** Enciende o apaga la renovación mensual de un paquete. */
+export function useAlternarRenovacion(pacienteId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      id,
+      renovar,
+    }: {
+      id: string;
+      renovar: boolean;
+    }): Promise<void> => {
+      const supabase = createClient();
+      const { error } = await supabase
+        .from("paquetes_paciente")
+        .update({ renovacion_automatica: renovar })
+        .eq("id", id);
+      if (error) throw error;
+      // Si se enciende y el periodo ya venció, se generan los que falten.
+      if (renovar) await supabase.rpc("renovar_paquetes");
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: paquetesKeys.paciente(pacienteId) });
+      void qc.invalidateQueries({ queryKey: ["cobranza"] });
+    },
   });
 }
 
@@ -207,7 +257,9 @@ export function useActualizarPaquetePaciente(pacienteId: string) {
       sesiones_totales: number;
       sesiones_usadas: number;
       precio_total: number;
-      fecha: string | null;
+      modalidad: ModalidadPago;
+      fecha_inicio: string;
+      fecha_corte: string;
       notas: string | null;
     }): Promise<void> => {
       if (cambios.sesiones_usadas > cambios.sesiones_totales) {
@@ -218,7 +270,7 @@ export function useActualizarPaquetePaciente(pacienteId: string) {
       const supabase = createClient();
       const { error } = await supabase
         .from("paquetes_paciente")
-        .update(cambios)
+        .update({ ...cambios, fecha: cambios.fecha_inicio })
         .eq("id", id);
       if (error) throw error;
     },

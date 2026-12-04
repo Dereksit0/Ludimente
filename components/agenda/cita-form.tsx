@@ -9,7 +9,6 @@ import { useForm } from "react-hook-form";
 import { Campo } from "@/components/pacientes/form-nuevo-paciente/campo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { RedactarBoton } from "@/components/ui/redactar-boton";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useFormDraft } from "@/hooks/use-form-draft";
@@ -219,11 +218,6 @@ export function CitaForm({
         <Textarea
           {...register("notas_previas")}
           placeholder="Indicaciones, material a preparar…"
-        />
-        <RedactarBoton
-          valor={watch("notas_previas") ?? ""}
-          contexto="Notas previas de una cita clínica"
-          onRedactado={(t) => setValue("notas_previas", t, { shouldDirty: true })}
         />
       </Campo>
 

@@ -1,5 +1,6 @@
 "use server";
 
+import { terapeutasDe } from "@/lib/terapeutas";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { DOMINIO_ACCESO, normalizarUsuario } from "@/lib/auth/usuario";
@@ -103,7 +104,7 @@ export async function listarUsuarios(): Promise<UsuarioEquipo[]> {
           "id, usuario, full_name, email, phone, role, especialidad, cedula_prof, color_agenda, cupo_maximo, activo, created_at",
         )
         .order("full_name"),
-      db.from("pacientes").select("psicologo_asignado_id, estatus"),
+      db.from("pacientes").select("psicologo_asignado_id, terapeutas_compartidos, estatus"),
       db.auth.admin.listUsers({ page: 1, perPage: 200 }),
     ]);
 
@@ -114,11 +115,10 @@ export async function listarUsuarios(): Promise<UsuarioEquipo[]> {
   const inactivos = new Set(["alta", "inactivo"]);
   const asignados = new Map<string, number>();
   for (const p of pacientes ?? []) {
-    if (!p.psicologo_asignado_id || inactivos.has(p.estatus)) continue;
-    asignados.set(
-      p.psicologo_asignado_id,
-      (asignados.get(p.psicologo_asignado_id) ?? 0) + 1,
-    );
+    if (inactivos.has(p.estatus)) continue;
+    for (const id of terapeutasDe(p)) {
+      asignados.set(id, (asignados.get(id) ?? 0) + 1);
+    }
   }
 
   return (perfiles ?? []).map((p) => ({

@@ -25,7 +25,9 @@ import {
 } from "@/components/ui/luda-card";
 import { LudaStat } from "@/components/ui/luda-stat";
 import { createClient } from "@/lib/supabase/server";
+import { hoyISO } from "@/lib/fechas";
 import { infoLimitePago } from "@/lib/pagos-limite";
+import { totalesPaquetes } from "@/lib/paquetes-dinero";
 import {
   ESTATUS_CITA_LABEL,
   ESTATUS_PACIENTE_LABEL,
@@ -68,7 +70,6 @@ export default async function DashboardPage() {
     { data: planesActivosData },
     { data: gastosMesData },
     { count: solicitudesPendientes },
-    { count: evaluacionesEnProceso },
     { count: consentimientosPendientes },
   ] = await Promise.all([
     supabase
@@ -84,7 +85,7 @@ export default async function DashboardPage() {
       .order("fecha_inicio", { ascending: true }),
     supabase
       .from("pagos")
-      .select("id, paciente_id, concepto, monto_final, created_at")
+      .select("id, paciente_id, concepto, monto_final, created_at, paquete_paciente_id")
       .eq("estatus", "pendiente")
       .order("created_at", { ascending: true }),
     supabase
@@ -107,13 +108,6 @@ export default async function DashboardPage() {
           .from("solicitudes_cita")
           .select("id", { count: "exact", head: true })
           .eq("estatus", "pendiente")
-      : Promise.resolve({ count: 0 }),
-    esAdmin
-      ? supabase
-          .from("evaluaciones")
-          .select("id", { count: "exact", head: true })
-          .eq("estatus", "en_proceso")
-          .is("deleted_at", null)
       : Promise.resolve({ count: 0 }),
     esAdmin
       ? supabase
@@ -158,18 +152,55 @@ export default async function DashboardPage() {
     .slice(0, 5);
 
   // ── Finanzas ──
-  const ingresosMes = (pagosMes ?? []).reduce(
-    (s, p) => s + Number(p.monto_final ?? 0),
-    0,
+  // Abonos y saldo de los paquetes: el dinero del consultorio entra por aquí.
+  // Primero se generan los periodos mensuales que falten (renovación automática).
+  if (esAdmin) await supabase.rpc("renovar_paquetes");
+  const [{ data: abonosDelMes }, { data: paquetesDinero }, { data: abonosTodos }] =
+    esAdmin
+      ? await Promise.all([
+          supabase
+            .from("abonos")
+            .select("monto")
+            .is("pago_id", null)
+            .gte("fecha", inicioMes.toISOString()),
+          supabase
+            .from("paquetes_paciente")
+            .select("id, precio_total, modalidad, fecha, fecha_inicio, fecha_corte, created_at"),
+          supabase.from("abonos").select("paquete_paciente_id, monto"),
+        ])
+      : [{ data: [] }, { data: [] }, { data: [] }];
+  const abonadoPor = new Map<string, number>();
+  for (const a of abonosTodos ?? []) {
+    abonadoPor.set(
+      a.paquete_paciente_id,
+      (abonadoPor.get(a.paquete_paciente_id) ?? 0) + Number(a.monto),
+    );
+  }
+  const dineroPaquetes = totalesPaquetes(
+    (paquetesDinero ?? []).map((p) => ({
+      precio_total: Number(p.precio_total),
+      modalidad: p.modalidad,
+      fecha: p.fecha,
+      fecha_inicio: p.fecha_inicio,
+      fecha_corte: p.fecha_corte,
+      created_at: p.created_at,
+      abonado: abonadoPor.get(p.id) ?? 0,
+    })),
+    hoyISO(),
   );
+
+  const ingresosMes =
+    (pagosMes ?? []).reduce((s, p) => s + Number(p.monto_final ?? 0), 0) +
+    (abonosDelMes ?? []).reduce((s, a) => s + Number(a.monto), 0);
   const pendientes = pagosPendientes ?? [];
-  const porCobrar = pendientes.reduce(
-    (s, p) => s + Number(p.monto_final ?? 0),
-    0,
-  );
-  const vencidos = pendientes.filter(
-    (p) => infoLimitePago(p.created_at).vencido,
-  ).length;
+  // Los ligados a un paquete ya están en el saldo del paquete.
+  const sueltos = pendientes.filter((p) => !p.paquete_paciente_id);
+  const porCobrar =
+    sueltos.reduce((s, p) => s + Number(p.monto_final ?? 0), 0) +
+    dineroPaquetes.porCobrar;
+  const vencidos =
+    sueltos.filter((p) => infoLimitePago(p.created_at).vencido).length +
+    dineroPaquetes.conVencido;
 
   const planesActivos = (planesActivosData ?? []).length;
   const gastosMes = (gastosMesData ?? []).reduce(
@@ -267,10 +298,6 @@ export default async function DashboardPage() {
             label="Solicitudes del portal"
             valor={solicitudesPendientes ?? 0}
             alerta={(solicitudesPendientes ?? 0) > 0}
-          />
-          <MiniStat
-            label="Evaluaciones en proceso"
-            valor={evaluacionesEnProceso ?? 0}
           />
           <MiniStat
             label="Consentimientos por firmar"

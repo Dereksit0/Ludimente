@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { citaSchema } from "../lib/validations/cita.schema";
 import { pagoSchema } from "../lib/validations/pago.schema";
-import { evaluacionSchema } from "../lib/validations/evaluacion.schema";
 
 const UUID = "11111111-1111-1111-1111-111111111111";
 
@@ -52,28 +51,5 @@ describe("citaSchema", () => {
     expect(citaSchema.safeParse({ ...base, paciente_id: "abc" }).success).toBe(
       false,
     );
-  });
-});
-
-describe("evaluacionSchema", () => {
-  const base = {
-    paciente_id: UUID,
-    psicologo_id: UUID,
-    tipo_prueba: "WISC-V",
-    fecha_aplicacion: "2026-06-01",
-    estatus: "en_proceso",
-    fortalezas: [],
-    areas_oportunidad: [],
-    subpruebas: [],
-  };
-
-  it("acepta una evaluación válida", () => {
-    expect(evaluacionSchema.safeParse(base).success).toBe(true);
-  });
-
-  it("convierte ci_total vacío en undefined (no 0)", () => {
-    const r = evaluacionSchema.safeParse({ ...base, ci_total: "" });
-    expect(r.success).toBe(true);
-    if (r.success) expect(r.data.ci_total).toBeUndefined();
   });
 });

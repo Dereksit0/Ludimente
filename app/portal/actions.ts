@@ -2,7 +2,9 @@
 
 import { redirect } from "next/navigation";
 
+import { idsDeFamilia, sanearDatos, type DatosEntrevista } from "@/lib/entrevista/esquema";
 import { createAdminClient } from "@/lib/supabase/admin";
+import type { Json } from "@/types/database.types";
 import {
   cerrarSesionPortal,
   crearSesionPortal,
@@ -60,6 +62,85 @@ export async function portalLoginAction(
 export async function portalLogoutAction() {
   cerrarSesionPortal();
   redirect("/portal");
+}
+
+const FIRMA_PNG = "data:image/png;base64,";
+const FIRMA_MAX_CARACTERES = 300_000;
+/** Respuestas mínimas para poder enviar la entrevista a Ludimente. */
+const MIN_RESPUESTAS_PARA_ENVIAR = 5;
+
+/**
+ * La familia guarda o envía la entrevista inicial desde el portal.
+ *
+ * Todo lo que llega se valida contra el esquema (ids y opciones conocidos,
+ * textos acotados) y solo se toca la entrevista del paciente de la sesión.
+ * "Enviar" la deja `por_revisar` para que la terapeuta la revise; una
+ * entrevista ya `completa` no se puede modificar desde aquí.
+ */
+export async function guardarEntrevistaPortal(input: {
+  datos: unknown;
+  enviar: boolean;
+  firma?: string | null;
+}): Promise<{ ok?: boolean; error?: string }> {
+  const sesion = leerSesionPortal();
+  if (!sesion) return { error: "Sesión expirada." };
+
+  const firma = input.firma ?? null;
+  if (firma && (!firma.startsWith(FIRMA_PNG) || firma.length > FIRMA_MAX_CARACTERES)) {
+    return { error: "La firma no es válida. Vuelve a firmar." };
+  }
+
+  const db = createAdminClient();
+  const { data: actual } = await db
+    .from("entrevistas_iniciales")
+    .select("datos, estatus, firma_informante")
+    .eq("paciente_id", sesion.pid)
+    .maybeSingle();
+
+  if (actual?.estatus === "completa") {
+    return { error: "Esta entrevista ya fue revisada por Ludimente y no se puede modificar." };
+  }
+
+  const nuevos = sanearDatos(input.datos);
+  // Lo que ya había del equipo (por ejemplo, "Aplicada por") se conserva; las
+  // respuestas de la familia se reemplazan completas, incluso si borró alguna.
+  const base: DatosEntrevista = { ...((actual?.datos ?? {}) as DatosEntrevista) };
+  for (const id of idsDeFamilia()) delete base[id];
+  const datos = { ...base, ...nuevos };
+  const firmaFinal = firma ?? actual?.firma_informante ?? null;
+
+  if (input.enviar) {
+    if (Object.keys(nuevos).length < MIN_RESPUESTAS_PARA_ENVIAR) {
+      return { error: "Responde un poco más de la entrevista antes de enviarla." };
+    }
+    if (!firmaFinal) return { error: "Falta la firma de quien responde." };
+  }
+
+  const { error } = await db.from("entrevistas_iniciales").upsert(
+    {
+      paciente_id: sesion.pid,
+      datos: datos as unknown as Json,
+      estatus: input.enviar ? "por_revisar" : (actual?.estatus ?? "borrador"),
+      firma_informante: firmaFinal,
+    },
+    { onConflict: "paciente_id" },
+  );
+  if (error) return { error: "No se pudo guardar la entrevista. Inténtalo de nuevo." };
+
+  if (input.enviar) {
+    const titulo = "Entrevista enviada por la familia";
+    const mensaje = `${sesion.tut} envió la entrevista inicial de ${sesion.pac}. Está lista para revisar.`;
+    await db.from("notificaciones").insert(
+      ["admin", "recepcionista"].map((rol) => ({
+        rol,
+        titulo,
+        mensaje,
+        tipo: "solicitud",
+        enlace: `/pacientes/${sesion.pid}`,
+      })),
+    );
+  }
+  return { ok: true };
 }
 
 async function avisarStaff(titulo: string, mensaje: string) {

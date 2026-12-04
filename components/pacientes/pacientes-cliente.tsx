@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { LudaBadge } from "@/components/ui/luda-badge";
 import { Select } from "@/components/ui/select";
+import { terapeutasDe } from "@/lib/terapeutas";
 import { usePacientes, type PacienteListItem } from "@/hooks/use-pacientes";
 import { usePsicologos } from "@/hooks/use-perfiles";
 import { edadLegible } from "@/lib/fechas";
@@ -51,7 +52,7 @@ export function PacientesCliente() {
     }
     if (estatus) lista = lista.filter((p) => p.estatus === estatus);
     if (psicologoId) {
-      lista = lista.filter((p) => p.psicologo_asignado_id === psicologoId);
+      lista = lista.filter((p) => terapeutasDe(p).includes(psicologoId));
     }
     return lista;
   }, [pacientes, fuse, busqueda, estatus, psicologoId]);

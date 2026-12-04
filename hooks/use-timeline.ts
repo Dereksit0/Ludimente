@@ -10,7 +10,6 @@ import {
 } from "@/types/app.types";
 import {
   AREA_TRABAJO_LABEL,
-  ESTATUS_EVALUACION_LABEL,
   TIPO_DOCUMENTO_LABEL,
 } from "@/lib/catalogos";
 
@@ -18,9 +17,7 @@ export type TipoEvento =
   | "cita"
   | "sesion"
   | "pago"
-  | "documento"
-  | "evaluacion"
-  | "tamizaje";
+  | "documento";
 
 export interface EventoTimeline {
   id: string;
@@ -39,7 +36,7 @@ export function useTimelinePaciente(pacienteId: string) {
     enabled: Boolean(pacienteId),
     queryFn: async (): Promise<EventoTimeline[]> => {
       const supabase = createClient();
-      const [citas, sesiones, pagos, documentos, evaluaciones, tamizajes] =
+      const [citas, sesiones, pagos, documentos] =
         await Promise.all([
           supabase
             .from("citas")
@@ -58,15 +55,6 @@ export function useTimelinePaciente(pacienteId: string) {
           supabase
             .from("documentos")
             .select("id, nombre_display, tipo, created_at")
-            .eq("paciente_id", pacienteId),
-          supabase
-            .from("evaluaciones")
-            .select("id, tipo_prueba, nombre_personalizado, fecha_aplicacion, estatus")
-            .eq("paciente_id", pacienteId)
-            .is("deleted_at", null),
-          supabase
-            .from("tamizajes")
-            .select("id, fecha, areas")
             .eq("paciente_id", pacienteId),
         ]);
 
@@ -110,27 +98,6 @@ export function useTimelinePaciente(pacienteId: string) {
           detalle: TIPO_DOCUMENTO_LABEL[d.tipo] ?? d.tipo,
         });
       }
-      for (const e of evaluaciones.data ?? []) {
-        eventos.push({
-          id: `evaluacion-${e.id}`,
-          tipo: "evaluacion",
-          fecha: e.fecha_aplicacion,
-          titulo: e.nombre_personalizado || e.tipo_prueba,
-          detalle: ESTATUS_EVALUACION_LABEL[e.estatus] ?? e.estatus,
-        });
-      }
-      for (const t of tamizajes.data ?? []) {
-        const areas = (t.areas ?? {}) as Record<string, unknown>;
-        const numAreas = Object.keys(areas).length;
-        eventos.push({
-          id: `tamizaje-${t.id}`,
-          tipo: "tamizaje",
-          fecha: t.fecha,
-          titulo: "Tamizaje inicial",
-          detalle: numAreas > 0 ? `${numAreas} área(s) evaluadas` : "Aplicado",
-        });
-      }
-
       return eventos.sort(
         (a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime(),
       );

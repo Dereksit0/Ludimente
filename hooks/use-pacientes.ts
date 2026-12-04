@@ -1,7 +1,9 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 
+import { terapeutasDe, unirNombres } from "@/lib/terapeutas";
 import { createClient } from "@/lib/supabase/client";
 import type { NuevoPacienteInput } from "@/lib/validations/paciente.schema";
 import type { Paciente, Perfil, Tutor } from "@/types/app.types";
@@ -18,9 +20,14 @@ type PsicologoMini = Pick<
   "id" | "full_name" | "avatar_url" | "color_agenda"
 >;
 
-export type PacienteListItem = Paciente & { psicologo: PsicologoMini | null };
+export type PacienteListItem = Paciente & {
+  psicologo: PsicologoMini | null;
+  /** "Susy y Are": el asignado y con quienes se comparte. */
+  terapeutasNombres: string;
+};
 export type PacienteDetalle = Paciente & {
   psicologo: PsicologoMini | null;
+  terapeutasNombres: string;
   tutores: Tutor[];
 };
 
@@ -46,6 +53,9 @@ export function usePacientes() {
         psicologo: p.psicologo_asignado_id
           ? (mapa.get(p.psicologo_asignado_id) ?? null)
           : null,
+        terapeutasNombres: unirNombres(
+          terapeutasDe(p).flatMap((id) => mapa.get(id)?.full_name ?? []),
+        ),
       }));
     },
   });
@@ -74,17 +84,20 @@ export function usePaciente(id: string) {
         .eq("paciente_id", id)
         .order("es_contacto_principal", { ascending: false });
 
-      let psicologo: PsicologoMini | null = null;
-      if (paciente.psicologo_asignado_id) {
-        const { data } = await supabase
-          .from("profiles")
-          .select("id, full_name, avatar_url, color_agenda")
-          .eq("id", paciente.psicologo_asignado_id)
-          .single();
-        psicologo = data ?? null;
-      }
+      const ids = terapeutasDe(paciente);
+      const { data: perfiles } = ids.length
+        ? await supabase
+            .from("profiles")
+            .select("id, full_name, avatar_url, color_agenda")
+            .in("id", ids)
+        : { data: [] as PsicologoMini[] };
+      const mapa = new Map((perfiles ?? []).map((p) => [p.id, p]));
+      const psicologo = mapa.get(paciente.psicologo_asignado_id ?? "") ?? null;
+      const terapeutasNombres = unirNombres(
+        ids.flatMap((i) => mapa.get(i)?.full_name ?? []),
+      );
 
-      return { ...paciente, tutores: tutores ?? [], psicologo };
+      return { ...paciente, tutores: tutores ?? [], psicologo, terapeutasNombres };
     },
   });
 }
@@ -95,12 +108,24 @@ export function useCrearPaciente() {
   return useMutation({
     mutationFn: async (input: NuevoPacienteInput): Promise<string> => {
       const supabase = createClient();
-      const { tutores, ...paciente } = input;
+      const { tutores, terapeutas_compartidos, ...paciente } = input;
       const { data, error } = await supabase.rpc("crear_paciente_con_tutores", {
         p_paciente: paciente as unknown as Json,
         p_tutores: tutores as unknown as Json,
       });
       if (error) throw error;
+      if (terapeutas_compartidos?.length) {
+        // El paciente ya quedó creado: si esto falla no se vuelve a crear.
+        const { error: errCompartir } = await supabase
+          .from("pacientes")
+          .update({ terapeutas_compartidos })
+          .eq("id", data);
+        if (errCompartir) {
+          toast.warning(
+            "Paciente registrado, pero no se guardó con quién se comparte.",
+          );
+        }
+      }
       return data;
     },
     onSuccess: () => {

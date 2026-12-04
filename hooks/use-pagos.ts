@@ -17,6 +17,7 @@ export const pagosKeys = {
 function aFila(input: PagoInput) {
   return {
     concepto: input.concepto,
+    paquete_paciente_id: input.paquete_paciente_id || null,
     monto: input.monto,
     descuento: input.descuento ?? 0,
     metodo_pago: input.metodo_pago,
@@ -63,6 +64,7 @@ export function useCrearPago(pacienteId: string) {
       void qc.invalidateQueries({ queryKey: pagosKeys.paciente(pacienteId) });
       void qc.invalidateQueries({ queryKey: ["cobranza"] });
       void qc.invalidateQueries({ queryKey: ["reportes"] });
+      void qc.invalidateQueries({ queryKey: ["paquetes"] });
     },
   });
 }
@@ -88,6 +90,7 @@ export function useActualizarPago(pacienteId: string) {
       void qc.invalidateQueries({ queryKey: pagosKeys.paciente(pacienteId) });
       void qc.invalidateQueries({ queryKey: ["cobranza"] });
       void qc.invalidateQueries({ queryKey: ["reportes"] });
+      void qc.invalidateQueries({ queryKey: ["paquetes"] });
     },
   });
 }
@@ -104,6 +107,7 @@ export function useEliminarPago(pacienteId: string) {
       void qc.invalidateQueries({ queryKey: pagosKeys.paciente(pacienteId) });
       void qc.invalidateQueries({ queryKey: ["cobranza"] });
       void qc.invalidateQueries({ queryKey: ["reportes"] });
+      void qc.invalidateQueries({ queryKey: ["paquetes"] });
     },
   });
 }
@@ -140,6 +144,7 @@ export function useMarcarPagoPagado(pacienteId: string) {
       void qc.invalidateQueries({ queryKey: pagosKeys.paciente(pacienteId) });
       void qc.invalidateQueries({ queryKey: ["cobranza"] });
       void qc.invalidateQueries({ queryKey: ["reportes"] });
+      void qc.invalidateQueries({ queryKey: ["paquetes"] });
     },
   });
 }

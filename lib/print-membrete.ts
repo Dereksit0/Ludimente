@@ -4,7 +4,7 @@ import type { Tables } from "@/types/database.types";
 
 /**
  * Hoja membretada oficial de Ludimente para TODO documento imprimible
- * (evaluaciones, formatos, consentimientos, planeaciones, recibos,
+ * (formatos, consentimientos, informes, recibos,
  * reportes de progreso, portadas…).
  *
  * Cómo funciona

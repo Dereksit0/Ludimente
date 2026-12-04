@@ -74,6 +74,7 @@ export function useMarcarPago() {
       void qc.invalidateQueries({ queryKey: KEY });
       void qc.invalidateQueries({ queryKey: ["pagos"] });
       void qc.invalidateQueries({ queryKey: ["reportes"] });
+      void qc.invalidateQueries({ queryKey: ["paquetes"] });
     },
   });
 }

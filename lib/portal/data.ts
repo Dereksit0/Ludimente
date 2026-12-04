@@ -1,3 +1,17 @@
+import {
+  datosIniciales,
+  type DatosEntrevista,
+  type Sexo,
+} from "@/lib/entrevista/esquema";
+import { edadLegible, hoyISO } from "@/lib/fechas";
+import type { SeccionInforme } from "@/lib/informe/plantilla";
+import type { DatosPortada } from "@/lib/print-portada";
+import {
+  calcularPagosPeriodo,
+  type ModalidadPago,
+  type PagoPeriodo,
+} from "@/lib/paquetes";
+import { totalesPaquetes } from "@/lib/paquetes-dinero";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /** Datos que ve el portal de padres para un paciente. Solo lectura. */
@@ -85,14 +99,6 @@ export interface PortalSolicitud {
   nota: string | null;
   estatus: string;
   creado: string;
-}
-
-export interface PortalRecurso {
-  titulo: string;
-  descripcion: string | null;
-  categoria: string;
-  url: string | null;
-  etiquetas: string[];
 }
 
 export async function obtenerAvances(pacienteId: string): Promise<PortalAvance[]> {
@@ -271,81 +277,126 @@ export async function obtenerSolicitudesCita(
   }));
 }
 
-/** Recursos de la biblioteca acordes a la edad del paciente. */
-export async function obtenerRecursosParaFamilia(
-  pacienteId: string,
-): Promise<PortalRecurso[]> {
-  const db = createAdminClient();
-  const { data: pac } = await db
-    .from("pacientes")
-    .select("fecha_nacimiento")
-    .eq("id", pacienteId)
-    .maybeSingle();
-
-  let edad: number | null = null;
-  if (pac?.fecha_nacimiento) {
-    const nacimiento = new Date(pac.fecha_nacimiento);
-    const hoy = new Date();
-    edad = hoy.getFullYear() - nacimiento.getFullYear();
-    const m = hoy.getMonth() - nacimiento.getMonth();
-    if (m < 0 || (m === 0 && hoy.getDate() < nacimiento.getDate())) edad--;
-  }
-
-  const { data } = await db
-    .from("recursos")
-    .select("titulo, descripcion, categoria, url, etiquetas, edad_min, edad_max")
-    .order("created_at", { ascending: false })
-    .limit(40);
-
-  const acordes = (data ?? []).filter((r) => {
-    if (edad === null) return true;
-    if (r.edad_min !== null && edad < r.edad_min) return false;
-    if (r.edad_max !== null && edad > r.edad_max) return false;
-    return true;
-  });
-
-  return acordes.slice(0, 8).map((r) => ({
-    titulo: r.titulo,
-    descripcion: r.descripcion,
-    categoria: r.categoria,
-    url: r.url,
-    etiquetas: r.etiquetas,
-  }));
-}
-
 export interface PortalPaquete {
   nombre: string;
   sesionesTotales: number;
   sesionesUsadas: number;
   sesionesRestantes: number;
+  modalidad: ModalidadPago;
+  /** Periodo del paquete ("yyyy-mm-dd"). */
+  fechaInicio: string;
+  fechaCorte: string;
+  /** El periodo sigue corriendo (aún no pasa la fecha de corte). */
+  vigente: boolean;
+  /** Pagos del periodo: uno si es mensual, dos si es quincenal. */
+  pagos: PagoPeriodo[];
+  /** Lo que quedó sin pagar de periodos anteriores. */
+  saldoAnterior: number;
 }
 
-/** Paquete de sesiones vigente (con sesiones disponibles), si tiene uno. */
+/**
+ * Paquete más reciente del paciente con su periodo y los pagos del mismo.
+ * Es "vigente" mientras no pase la fecha de corte.
+ */
 export async function obtenerPaqueteActivo(
   pacienteId: string,
 ): Promise<PortalPaquete | null> {
   const db = createAdminClient();
+  // Se generan los periodos mensuales que falten (renovación automática).
+  await db.rpc("renovar_paquetes");
+
   const { data: paquetes } = await db
     .from("paquetes_paciente")
-    .select("nombre, sesiones_totales, sesiones_usadas, created_at")
+    .select(
+      "id, nombre, sesiones_totales, sesiones_usadas, precio_total, modalidad, fecha, fecha_inicio, fecha_corte, created_at",
+    )
     .eq("paciente_id", pacienteId)
     .order("created_at", { ascending: false });
 
-  const activo = (paquetes ?? []).find(
-    (p) => p.sesiones_totales - p.sesiones_usadas > 0,
-  );
-  if (!activo) return null;
+  const p = paquetes?.[0];
+  if (!p) return null;
+
+  const { data: abonos } = await db
+    .from("abonos")
+    .select("paquete_paciente_id, monto")
+    .in("paquete_paciente_id", (paquetes ?? []).map((x) => x.id));
+  const abonadoPor = new Map<string, number>();
+  for (const a of abonos ?? []) {
+    abonadoPor.set(
+      a.paquete_paciente_id,
+      (abonadoPor.get(a.paquete_paciente_id) ?? 0) + Number(a.monto),
+    );
+  }
+  const abonado = abonadoPor.get(p.id) ?? 0;
+  const saldoAnterior = totalesPaquetes(
+    (paquetes ?? []).slice(1).map((x) => ({
+      precio_total: Number(x.precio_total),
+      modalidad: x.modalidad,
+      fecha: x.fecha,
+      fecha_inicio: x.fecha_inicio,
+      fecha_corte: x.fecha_corte,
+      created_at: x.created_at,
+      abonado: abonadoPor.get(x.id) ?? 0,
+    })),
+    hoyISO(),
+  ).porCobrar;
+
+  const hoy = hoyISO();
+  const fechaInicio = p.fecha_inicio ?? p.fecha ?? p.created_at.slice(0, 10);
+  const pagos = calcularPagosPeriodo({
+    precio: Number(p.precio_total),
+    abonado,
+    modalidad: p.modalidad,
+    fechaInicio,
+    fechaCorte: p.fecha_corte,
+    hoy,
+  });
+  const fechaCorte = p.fecha_corte ?? pagos[pagos.length - 1].vence;
 
   return {
-    nombre: activo.nombre,
-    sesionesTotales: activo.sesiones_totales,
-    sesionesUsadas: activo.sesiones_usadas,
-    sesionesRestantes: activo.sesiones_totales - activo.sesiones_usadas,
+    nombre: p.nombre,
+    sesionesTotales: p.sesiones_totales,
+    sesionesUsadas: p.sesiones_usadas,
+    sesionesRestantes: p.sesiones_totales - p.sesiones_usadas,
+    modalidad: p.modalidad,
+    fechaInicio,
+    fechaCorte,
+    vigente: fechaCorte >= hoy,
+    pagos,
+    saldoAnterior,
   };
 }
 
 export async function obtenerPagos(pacienteId: string): Promise<PortalPago[]> {
   const db = createAdminClient();
+
+  // Abonos de los paquetes: cada uno cuenta como un pago realizado con recibo.
+  const { data: paquetes } = await db
+    .from("paquetes_paciente")
+    .select("id, nombre")
+    .eq("paciente_id", pacienteId);
+  const nombrePaquete = new Map((paquetes ?? []).map((p) => [p.id, p.nombre]));
+  const { data: abonos } = nombrePaquete.size
+    ? await db
+        .from("abonos")
+        .select("id, paquete_paciente_id, monto, metodo_pago, fecha, referencia, created_at")
+        .in("paquete_paciente_id", [...nombrePaquete.keys()])
+        // Los que vienen de un cobro ya aparecen como ese cobro.
+        .is("pago_id", null)
+    : { data: [] };
+  const pagosDeAbonos: PortalPago[] = (abonos ?? []).map((a) => ({
+    id: a.id,
+    concepto: `Abono · ${nombrePaquete.get(a.paquete_paciente_id) ?? "Paquete"}`,
+    monto: Number(a.monto),
+    montoBase: Number(a.monto),
+    descuento: 0,
+    metodoPago: a.metodo_pago ?? "efectivo",
+    referencia: a.referencia,
+    estatus: "pagado",
+    fecha: a.fecha,
+    creado: a.created_at,
+  }));
+
   const { data } = await db
     .from("pagos")
     .select(
@@ -355,7 +406,7 @@ export async function obtenerPagos(pacienteId: string): Promise<PortalPago[]> {
     .order("created_at", { ascending: false })
     .limit(30);
 
-  return (data ?? []).map((p) => ({
+  const pagosRegistrados: PortalPago[] = (data ?? []).map((p) => ({
     id: p.id,
     concepto: p.concepto,
     monto: Number(p.monto_final ?? 0),
@@ -367,6 +418,116 @@ export async function obtenerPagos(pacienteId: string): Promise<PortalPago[]> {
     fecha: p.fecha_pago,
     creado: p.created_at,
   }));
+
+  return [...pagosRegistrados, ...pagosDeAbonos]
+    .sort((a, b) => b.creado.localeCompare(a.creado))
+    .slice(0, 30);
+}
+
+// ════════════════════════════════════════════════════════════
+// Entrevista inicial e informe en el portal.
+// ════════════════════════════════════════════════════════════
+
+export interface PortalEntrevista {
+  datos: DatosEntrevista;
+  estatus: "borrador" | "por_revisar" | "completa";
+  sexo: Sexo;
+  /** Ya existe una firma guardada. */
+  conFirma: boolean;
+}
+
+/**
+ * Entrevista del paciente para que la familia la llene. Si aún no existe,
+ * se arma con lo que ya sabemos del expediente (sin guardar nada todavía).
+ */
+export async function obtenerEntrevistaPortal(
+  pacienteId: string,
+): Promise<PortalEntrevista> {
+  const db = createAdminClient();
+  const [{ data: pac }, { data: existente }] = await Promise.all([
+    db
+      .from("pacientes")
+      .select(
+        "nombre, apellido_paterno, apellido_materno, fecha_nacimiento, sexo, escuela, grado_escolar, turno_escolar",
+      )
+      .eq("id", pacienteId)
+      .maybeSingle(),
+    db
+      .from("entrevistas_iniciales")
+      .select("datos, estatus, firma_informante")
+      .eq("paciente_id", pacienteId)
+      .maybeSingle(),
+  ]);
+
+  const sexo = (pac?.sexo ?? null) as Sexo;
+  if (existente) {
+    return {
+      datos: (existente.datos ?? {}) as DatosEntrevista,
+      estatus: existente.estatus,
+      sexo,
+      conFirma: Boolean(existente.firma_informante),
+    };
+  }
+
+  const { data: tutores } = await db
+    .from("tutores")
+    .select("parentesco, nombre_completo, telefono_principal, ocupacion, nivel_estudios")
+    .eq("paciente_id", pacienteId);
+
+  return {
+    datos: pac ? datosIniciales({ paciente: pac, tutores: tutores ?? [] }, hoyISO()) : {},
+    estatus: "borrador",
+    sexo,
+    conFirma: false,
+  };
+}
+
+export interface PortalInforme {
+  secciones: SeccionInforme[];
+  evaluadoras: string[];
+  portada: DatosPortada;
+}
+
+/** Informe psicopedagógico, solo si está final y la terapeuta lo compartió. */
+export async function obtenerInformeCompartido(
+  pacienteId: string,
+): Promise<PortalInforme | null> {
+  const db = createAdminClient();
+  const { data: informe } = await db
+    .from("informes_psicopedagogicos")
+    .select("secciones, evaluadoras")
+    .eq("paciente_id", pacienteId)
+    .eq("estatus", "final")
+    .eq("compartido_portal", true)
+    .maybeSingle();
+  if (!informe) return null;
+
+  const { data: pac } = await db
+    .from("pacientes")
+    .select(
+      "nombre, apellido_paterno, apellido_materno, fecha_nacimiento, grado_escolar, escuela, numero_expediente",
+    )
+    .eq("id", pacienteId)
+    .maybeSingle();
+  if (!pac) return null;
+
+  const evaluadoras = informe.evaluadoras ?? [];
+  return {
+    secciones: (informe.secciones ?? []) as unknown as SeccionInforme[],
+    evaluadoras,
+    portada: {
+      titulo: "INFORME PSICOPEDAGÓGICO",
+      nombre_paciente: [pac.nombre, pac.apellido_paterno, pac.apellido_materno]
+        .filter(Boolean)
+        .join(" "),
+      edad: edadLegible(pac.fecha_nacimiento),
+      grado: pac.grado_escolar,
+      escuela: pac.escuela,
+      evaluadores: evaluadoras,
+      fecha_informe: hoyISO(),
+      numero_expediente: pac.numero_expediente,
+    },
+  };
 }
 
 // ════════════════════════════════════════════════════════════

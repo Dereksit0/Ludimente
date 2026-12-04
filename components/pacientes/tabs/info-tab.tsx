@@ -3,6 +3,7 @@
 import { toast } from "sonner";
 
 import { CampoEditable } from "@/components/pacientes/campo-editable";
+import { SelectorCompartidos } from "@/components/pacientes/selector-compartidos";
 import { LudaCard, LudaCardContent, LudaCardHeader, LudaCardTitle } from "@/components/ui/luda-card";
 import { Select } from "@/components/ui/select";
 import { useActualizarPaciente, type PacienteDetalle } from "@/hooks/use-pacientes";
@@ -107,6 +108,17 @@ export function InfoTab({ paciente }: { paciente: PacienteDetalle }) {
                 </option>
               ))}
             </Select>
+          </div>
+          <div className="space-y-1.5 sm:col-span-2">
+            <p className="text-xs font-semibold uppercase tracking-wide text-luda-gris-light">
+              Compartido con
+            </p>
+            <SelectorCompartidos
+              valor={paciente.terapeutas_compartidos ?? []}
+              principalId={paciente.psicologo_asignado_id}
+              disabled={soloLectura || actualizar.isPending}
+              onChange={(ids) => guardar({ terapeutas_compartidos: ids })}
+            />
           </div>
         </LudaCardContent>
       </LudaCard>

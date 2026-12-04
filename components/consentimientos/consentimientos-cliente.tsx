@@ -21,7 +21,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { LudaCard } from "@/components/ui/luda-card";
 import { Modal } from "@/components/ui/modal";
-import { RedactarBoton } from "@/components/ui/redactar-boton";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useConfiguracion } from "@/hooks/use-configuracion";
@@ -374,11 +373,6 @@ function ModalNuevo({
             value={contenido}
             onChange={(e) => setContenido(e.target.value)}
             className="min-h-[140px]"
-          />
-          <RedactarBoton
-            valor={contenido}
-            contexto="Texto legal de un consentimiento informado: conserva el sentido legal exacto, solo mejora la redacción"
-            onRedactado={setContenido}
           />
         </div>
 

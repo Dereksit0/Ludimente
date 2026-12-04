@@ -35,7 +35,7 @@ const PASOS = [
   ] },
   { titulo: "Tutores", campos: ["tutores"] },
   { titulo: "Asignación", campos: [
-    "psicologo_asignado_id", "estatus", "fecha_ingreso", "notas_generales",
+    "psicologo_asignado_id", "terapeutas_compartidos", "estatus", "fecha_ingreso", "notas_generales",
   ] },
 ] satisfies { titulo: string; campos: FieldPath<NuevoPacienteInput>[] }[];
 
@@ -62,6 +62,7 @@ export function FormNuevoPaciente() {
       informacion_medica: "",
       foto_url: "",
       psicologo_asignado_id: "",
+      terapeutas_compartidos: [],
       estatus: "lista_espera",
       fecha_ingreso: hoy,
       notas_generales: "",

@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
-import { format } from "date-fns";
+import { format, parseISO } from "date-fns";
 import { es } from "date-fns/locale";
 import {
-  BookOpen,
   FileText,
   LogOut,
   Package,
@@ -26,18 +25,27 @@ import {
   obtenerGraficas,
   obtenerConsentimientos,
   obtenerDocumentos,
+  obtenerEntrevistaPortal,
+  obtenerInformeCompartido,
   obtenerPagos,
   obtenerPaqueteActivo,
   obtenerPlanActivo,
   obtenerProximasCitas,
-  obtenerRecursosParaFamilia,
   obtenerReportesProgreso,
   obtenerSolicitudesCita,
 } from "@/lib/portal/data";
+import { avisosPaquete } from "@/lib/portal/avisos";
 import { leerSesionPortal } from "@/lib/portal/session";
+import { hoyISO } from "@/lib/fechas";
+import {
+  ESTATUS_PAGO_PERIODO_CLASES,
+  ESTATUS_PAGO_PERIODO_LABEL,
+} from "@/lib/paquetes";
 import { LogoLudimente } from "@/components/ui/logo-ludimente";
 import { PortalCitas } from "@/components/portal/portal-citas";
 import { PortalConsentimientos } from "@/components/portal/portal-consentimientos";
+import { PortalEntrevistaCard } from "@/components/portal/portal-entrevista";
+import { PortalInformeCard } from "@/components/portal/portal-informe";
 import { PortalGraficasAvance } from "@/components/portal/portal-graficas";
 import { PortalPagos } from "@/components/portal/portal-pagos";
 import { PortalReportes } from "@/components/portal/portal-reportes";
@@ -68,6 +76,11 @@ const AREA_LABEL: Record<string, string> = {
   otro: "Otro",
 };
 
+/** Fecha "solo día" del periodo del paquete (yyyy-mm-dd). */
+function diaPeriodo(iso: string) {
+  return format(parseISO(iso), "d 'de' MMMM", { locale: es });
+}
+
 function fechaCorta(iso: string) {
   return format(new Date(iso), "d 'de' MMMM yyyy", { locale: es });
 }
@@ -85,11 +98,12 @@ export default async function PortalInicioPage() {
     consentimientos,
     plan,
     solicitudes,
-    recursos,
     paquete,
     graficas,
     configRecibos,
     expediente,
+    entrevista,
+    informe,
   ] = await Promise.all([
     obtenerAvances(sesion.pid),
     obtenerProximasCitas(sesion.pid),
@@ -99,12 +113,14 @@ export default async function PortalInicioPage() {
     obtenerConsentimientos(sesion.pid),
     obtenerPlanActivo(sesion.pid),
     obtenerSolicitudesCita(sesion.pid),
-    obtenerRecursosParaFamilia(sesion.pid),
     obtenerPaqueteActivo(sesion.pid),
     obtenerGraficas(sesion.pid),
     obtenerConfigRecibos(),
     obtenerExpediente(sesion.pid),
+    obtenerEntrevistaPortal(sesion.pid),
+    obtenerInformeCompartido(sesion.pid),
   ]);
+  const avisos = paquete ? avisosPaquete(paquete, hoyISO()) : [];
 
   return (
     <main className="min-h-screen bg-luda-fondo">
@@ -132,8 +148,35 @@ export default async function PortalInicioPage() {
       </header>
 
       <div className="mx-auto max-w-4xl space-y-6 px-6 py-8">
+        {/* Avisos del paquete: pagos por vencer, sesiones que se acaban */}
+        {avisos.length > 0 && (
+          <section aria-label="Avisos" className="space-y-2">
+            {avisos.map((a, i) => (
+              <p
+                key={i}
+                role={a.tipo === "urgente" ? "alert" : undefined}
+                className={`rounded-xl px-4 py-3 text-sm font-semibold ${
+                  a.tipo === "urgente"
+                    ? "border-l-4 border-l-red-400 bg-red-50 text-red-600"
+                    : "border-l-4 border-l-yellow-400 bg-yellow-50 text-yellow-700"
+                }`}
+              >
+                {a.texto}
+              </p>
+            ))}
+          </section>
+        )}
+
         {/* Próximas citas (confirmar / solicitar) */}
         <PortalCitas citas={citas} solicitudes={solicitudes} />
+
+        {/* Entrevista inicial: la familia la llena desde aquí */}
+        <PortalEntrevistaCard inicial={entrevista} />
+
+        {/* Informe psicopedagógico, solo si el equipo lo compartió */}
+        {informe && configRecibos && (
+          <PortalInformeCard informe={informe} config={configRecibos} />
+        )}
 
         {/* Gráficas del avance (datos reales de sesiones y objetivos) */}
         <PortalGraficasAvance datos={graficas} />
@@ -153,10 +196,23 @@ export default async function PortalInicioPage() {
                   <p className="text-sm font-bold text-luda-gris">
                     {paquete.nombre}
                   </p>
-                  <span className="rounded-full bg-green-50 px-2.5 py-0.5 text-xs font-semibold text-green-700">
-                    Activo
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                      paquete.vigente
+                        ? "bg-green-50 text-green-700"
+                        : "bg-gray-100 text-luda-gris-light"
+                    }`}
+                  >
+                    {paquete.vigente ? "Vigente" : "Periodo terminado"}
                   </span>
                 </div>
+                <p className="text-xs text-luda-gris-light">
+                  Del {diaPeriodo(paquete.fechaInicio)} al{" "}
+                  {diaPeriodo(paquete.fechaCorte)} ·{" "}
+                  {paquete.modalidad === "quincenal"
+                    ? "Pago quincenal"
+                    : "Pago mensual"}
+                </p>
                 <p className="text-sm text-luda-gris-light">
                   {paquete.sesionesRestantes} de {paquete.sesionesTotales}{" "}
                   sesiones disponibles
@@ -174,6 +230,34 @@ export default async function PortalInicioPage() {
                       )}%`,
                     }}
                   />
+                </div>
+                <div className="space-y-1.5 pt-2">
+                  <p className="text-xs font-bold text-luda-gris">
+                    Pagos del periodo
+                  </p>
+                  {paquete.pagos.map((p) => (
+                    <div
+                      key={p.numero}
+                      className="flex flex-wrap items-center gap-2 rounded-xl bg-luda-fondo px-3 py-2 text-xs"
+                    >
+                      <span className="font-semibold text-luda-gris">
+                        {paquete.pagos.length > 1
+                          ? `Pago ${p.numero} de ${paquete.pagos.length}`
+                          : "Pago único"}
+                      </span>
+                      <span className="text-luda-gris">
+                        ${p.monto.toLocaleString("es-MX", { minimumFractionDigits: 2 })}
+                      </span>
+                      <span className="text-luda-gris-light">
+                        · fecha límite {diaPeriodo(p.vence)}
+                      </span>
+                      <span
+                        className={`ml-auto rounded-full px-2 py-0.5 font-semibold ${ESTATUS_PAGO_PERIODO_CLASES[p.estatus]}`}
+                      >
+                        {ESTATUS_PAGO_PERIODO_LABEL[p.estatus]}
+                      </span>
+                    </div>
+                  ))}
                 </div>
               </div>
             ) : (
@@ -296,48 +380,12 @@ export default async function PortalInicioPage() {
           config={configRecibos}
         />
 
+        {/* Consentimientos */}
         <PortalConsentimientos
           consentimientos={consentimientos}
           pacienteNombre={sesion.pac}
           config={configRecibos}
         />
-
-        {/* Recursos para casa */}
-        {recursos.length > 0 && (
-          <LudaCard>
-            <LudaCardHeader>
-              <LudaCardTitle className="flex items-center gap-2">
-                <BookOpen className="h-5 w-5 text-luda-lila-dark" /> Recursos
-                para casa
-              </LudaCardTitle>
-            </LudaCardHeader>
-            <LudaCardContent className="space-y-2">
-              {recursos.map((r, i) =>
-                r.url ? (
-                  <a
-                    key={i}
-                    href={r.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="block rounded-xl bg-luda-fondo px-4 py-3 transition-colors hover:bg-luda-lila-light"
-                  >
-                    <p className="text-sm font-bold text-luda-gris">{r.titulo}</p>
-                    {r.descripcion && (
-                      <p className="text-xs text-luda-gris-light">{r.descripcion}</p>
-                    )}
-                  </a>
-                ) : (
-                  <div key={i} className="rounded-xl bg-luda-fondo px-4 py-3">
-                    <p className="text-sm font-bold text-luda-gris">{r.titulo}</p>
-                    {r.descripcion && (
-                      <p className="text-xs text-luda-gris-light">{r.descripcion}</p>
-                    )}
-                  </div>
-                ),
-              )}
-            </LudaCardContent>
-          </LudaCard>
-        )}
 
         {/* Documentos */}
         <LudaCard>

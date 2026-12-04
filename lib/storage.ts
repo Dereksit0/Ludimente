@@ -2,11 +2,10 @@ import { createClient } from "@/lib/supabase/client";
 
 export const BUCKET_FOTOS = "pacientes-fotos";
 export const BUCKET_DOCUMENTOS = "documentos";
-export const BUCKET_RECURSOS = "recursos";
 /** Papelería del consultorio (hoja membretada). Público: lo lee la ventana de impresión. */
 export const BUCKET_MARCA = "marca";
 
-/** URL pública de un objeto en un bucket público (ej. biblioteca). */
+/** URL pública de un objeto en un bucket público (ej. marca). */
 export function urlPublica(bucket: string, path: string): string {
   const supabase = createClient();
   return supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl;

@@ -53,6 +53,7 @@ export const tutorSchema = z.object({
 // ── Paso 4: asignación ──
 export const asignacionSchema = z.object({
   psicologo_asignado_id: z.string().uuid().optional().or(z.literal("")),
+  terapeutas_compartidos: z.array(z.string().uuid()).optional(),
   estatus: z.enum([
     "lista_espera",
     "activo",
@@ -97,6 +98,7 @@ export const editarPacienteSchema = datosPacienteSchema
   .merge(
     z.object({
       psicologo_asignado_id: z.string().uuid().nullable().optional(),
+      terapeutas_compartidos: z.array(z.string().uuid()).optional(),
       estatus: asignacionSchema.shape.estatus,
       notas_generales: z.string().max(1000).optional().or(z.literal("")),
     }),

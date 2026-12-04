@@ -21,7 +21,6 @@ import { Label } from "@/components/ui/label";
 import { LudaCard } from "@/components/ui/luda-card";
 import { Modal } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
-import { SugerenciaPlanBoton } from "@/components/planes/sugerencia-plan-boton";
 import { useConfiguracion } from "@/hooks/use-configuracion";
 import { useDraftState } from "@/hooks/use-form-draft";
 import {
@@ -39,7 +38,6 @@ import {
 import { FORMATOS, type Formato } from "@/lib/formatos/plantillas-formato";
 import {
   imprimirFormato,
-  respuestasATexto,
   type RespuestasFormato,
 } from "@/lib/print-formato";
 
@@ -284,17 +282,12 @@ function ModalLlenar({
   const [valores, setValores] = useState<RespuestasFormato>(
     inicial?.respuestasMap ?? {},
   );
-  const [guardado, setGuardado] = useState(false);
 
   const portadasDelPaciente = portadas.filter(
     (p) => p.paciente_id === pacienteId,
   );
   const portadaElegida = portadasDelPaciente.find((p) => p.id === portadaId);
 
-  const esEntrevistaInicial =
-    formato.id === "entrevista-padres" ||
-    formato.id === "entrevista-inicial" ||
-    formato.id === "entrevista-adultos";
   const pacienteNombre = pacientes.find((p) => p.id === pacienteId);
   const nombreStr = pacienteNombre
     ? `${pacienteNombre.nombre} ${pacienteNombre.apellido_paterno}`
@@ -337,11 +330,7 @@ function ModalLlenar({
           nombreStr,
           portadaElegida ? portadaADatos(portadaElegida) : null,
         );
-      if (esEntrevistaInicial) {
-        setGuardado(true);
-      } else {
-        onCerrar();
-      }
+      onCerrar();
     } catch {
       toast.error("No se pudo guardar (revisa permisos: admin o terapeuta)");
     }
@@ -400,29 +389,6 @@ function ModalLlenar({
         )}
 
         <FormatoFiller formato={formato} valores={valores} onChange={set} />
-
-        {esEntrevistaInicial && guardado && (
-          <div className="rounded-lg border border-luda-lila/15 bg-luda-lila-light/30 p-3">
-            <p className="mb-2 text-xs text-luda-gris-light">
-              Entrevista guardada ✓. Puedes pedirle a la IA una propuesta de
-              plan de intervención (objetivos, sesiones y precio) con base en
-              esta información.
-            </p>
-            <SugerenciaPlanBoton
-              pacienteId={pacienteId}
-              datos={{
-                nombrePaciente: nombreStr,
-                fechaNacimiento: pacienteNombre?.fecha_nacimiento,
-                motivoConsulta: pacienteNombre?.motivo_consulta,
-                diagnosticoPrincipal: pacienteNombre?.diagnostico_principal,
-                diagnosticosSecundarios:
-                  pacienteNombre?.diagnosticos_secundarios ?? undefined,
-                informacionMedica: pacienteNombre?.informacion_medica,
-                entrevistaRespuestas: respuestasATexto(formato, valores),
-              }}
-            />
-          </div>
-        )}
 
         <div className="sticky bottom-0 flex justify-end gap-2 border-t border-luda-lila/15 bg-white pt-3">
           <Button type="button" variant="ghost" onClick={onCerrar}>

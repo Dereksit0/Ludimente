@@ -37,15 +37,17 @@ import {
 import { useConfiguracion } from "@/hooks/use-configuracion";
 import type { PacienteDetalle } from "@/hooks/use-pacientes";
 import {
-  CONCEPTOS_PAGO,
+  CONCEPTOS_EXTRA,
   ESTATUS_PAGO_OPCIONES,
   METODO_PAGO_OPCIONES,
 } from "@/lib/catalogos";
+import { usePaquetesPaciente } from "@/hooks/use-paquetes";
+import { periodoDe } from "@/lib/paquetes";
 import { imprimirRecibo } from "@/lib/print-recibo";
 import { pagoSchema, type PagoInput } from "@/lib/validations/pago.schema";
 import { ESTATUS_PAGO_CLASES, ESTATUS_PAGO_LABEL } from "@/types/app.types";
 import type { MetodoPago } from "@/types/database.types";
-import { hoyISO } from "@/lib/fechas";
+import { fechaLocal, hoyISO } from "@/lib/fechas";
 
 const mx = (n: number) =>
   `$${n.toLocaleString("es-MX", { minimumFractionDigits: 2 })}`;
@@ -55,15 +57,20 @@ const metodoLabel = (v: string) =>
 
 const hoy = () => hoyISO();
 
+const diaMes = (iso: string) =>
+  format(fechaLocal(iso), "d MMM yyyy", { locale: es });
+
 const fechaLegible = (iso: string | null) =>
   iso ? format(new Date(iso), "d 'de' MMMM yyyy", { locale: es }) : null;
 
 function PagoForm({
+  pacienteId,
   inicial,
   guardando,
   textoBoton,
   onGuardar,
 }: {
+  pacienteId: string;
   inicial?: Pago;
   guardando: boolean;
   textoBoton: string;
@@ -72,12 +79,15 @@ function PagoForm({
   const {
     register,
     handleSubmit,
+    setValue,
+    watch,
     formState: { errors },
   } = useForm<PagoInput>({
     resolver: zodResolver(pagoSchema),
     defaultValues: inicial
       ? {
           concepto: inicial.concepto,
+          paquete_paciente_id: inicial.paquete_paciente_id ?? "",
           monto: Number(inicial.monto),
           descuento: Number(inicial.descuento ?? 0),
           metodo_pago: inicial.metodo_pago,
@@ -90,6 +100,7 @@ function PagoForm({
         }
       : {
           concepto: "",
+          paquete_paciente_id: "",
           monto: 0,
           descuento: 0,
           metodo_pago: "efectivo",
@@ -98,23 +109,116 @@ function PagoForm({
         },
   });
 
+  const { data: paquetes = [], isLoading: cargandoPaquetes } =
+    usePaquetesPaciente(pacienteId);
+
+  const opciones = paquetes.map((pp) => {
+    const { inicio, fin } = periodoDe(pp);
+    return {
+      id: pp.id,
+      concepto: `${pp.nombre} (${diaMes(inicio)} al ${diaMes(fin)})`,
+      precio: Number(pp.precio_total),
+      saldo: pp.saldo,
+    };
+  });
+  const paqueteId = watch("paquete_paciente_id") ?? "";
+  const concepto = watch("concepto");
+  const esExtra = (CONCEPTOS_EXTRA as readonly string[]).includes(concepto);
+  // Un cobro ya guardado conserva su concepto aunque no esté en la lista.
+  const conceptoPrevio =
+    inicial &&
+    !inicial.paquete_paciente_id &&
+    !(CONCEPTOS_EXTRA as readonly string[]).includes(inicial.concepto)
+      ? inicial.concepto
+      : null;
+  const seleccion = paqueteId
+    ? `paquete:${paqueteId}`
+    : concepto
+      ? `concepto:${concepto}`
+      : "";
+
+  function elegir(valor: string) {
+    const paquete = opciones.find((o) => valor === `paquete:${o.id}`);
+    setValue("paquete_paciente_id", paquete?.id ?? "");
+    setValue(
+      "concepto",
+      paquete ? paquete.concepto : valor.replace(/^concepto:/, ""),
+      { shouldValidate: true },
+    );
+    if (paquete) {
+      setValue("monto", paquete.saldo > 0 ? paquete.saldo : paquete.precio);
+    }
+  }
+
+  function guardar(v: PagoInput) {
+    const paquete = opciones.find((o) => o.id === v.paquete_paciente_id);
+    if (paquete && v.estatus === "pagado") {
+      // Al editar, lo que este cobro ya abonó vuelve a estar disponible.
+      const yaAbonado =
+        inicial?.estatus === "pagado" &&
+        inicial.paquete_paciente_id === paquete.id
+          ? Number(inicial.monto_final ?? 0)
+          : 0;
+      const disponible = Math.max(paquete.saldo + yaAbonado, 0);
+      if (v.monto - v.descuento > disponible + 0.005) {
+        toast.error(`Ese paquete solo tiene ${mx(disponible)} de saldo`);
+        return;
+      }
+    }
+    onGuardar(v);
+  }
+
   return (
-    <form onSubmit={handleSubmit(onGuardar)} className="space-y-4">
+    <form onSubmit={handleSubmit(guardar)} className="space-y-4">
       <Campo
-        label="¿De qué es el cobro?"
+        label="Paquete o concepto"
+        htmlFor="cobro-paquete"
         requerido
         error={errors.concepto?.message}
       >
-        <Input
-          list="conceptos-pago"
-          placeholder="Ej. Terapia de lenguaje"
-          {...register("concepto")}
-        />
-        <datalist id="conceptos-pago">
-          {CONCEPTOS_PAGO.map((c) => (
-            <option key={c} value={c} />
-          ))}
-        </datalist>
+        <Select
+          id="cobro-paquete"
+          value={cargandoPaquetes ? "" : seleccion}
+          disabled={cargandoPaquetes}
+          onChange={(e) => elegir(e.target.value)}
+        >
+          <option value="">
+            {cargandoPaquetes ? "Cargando paquetes…" : "Elegir…"}
+          </option>
+          {opciones.length > 0 && (
+            <optgroup label="Paquetes del paciente">
+              {opciones.map((o) => (
+                <option key={o.id} value={`paquete:${o.id}`}>
+                  {o.concepto} ·{" "}
+                  {o.saldo > 0 ? `Saldo ${mx(o.saldo)}` : "Liquidado"}
+                </option>
+              ))}
+            </optgroup>
+          )}
+          <optgroup label="Cursos">
+            {CONCEPTOS_EXTRA.map((c) => (
+              <option key={c} value={`concepto:${c}`}>
+                {c}
+              </option>
+            ))}
+          </optgroup>
+          {conceptoPrevio && (
+            <option value={`concepto:${conceptoPrevio}`}>
+              {conceptoPrevio}
+            </option>
+          )}
+        </Select>
+        {paqueteId && (
+          <p className="text-xs text-luda-gris-light">
+            Al quedar como pagado, se abona al saldo de este paquete.
+          </p>
+        )}
+        {!cargandoPaquetes && opciones.length === 0 && !esExtra && (
+          <p className="text-xs text-luda-gris-light">
+            Este paciente no tiene paquetes. Puedes asignarle uno en la pestaña{" "}
+            <span className="font-semibold">Paquetes</span>.
+          </p>
+        )}
       </Campo>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -490,6 +594,7 @@ export function PagosTab({ paciente }: { paciente: PacienteDetalle }) {
         titulo="Agregar cobro"
       >
         <PagoForm
+          pacienteId={paciente.id}
           guardando={crear.isPending}
           textoBoton="Guardar cobro"
           onGuardar={guardarNuevo}
@@ -499,6 +604,7 @@ export function PagosTab({ paciente }: { paciente: PacienteDetalle }) {
       {editando && (
         <Modal abierto onCerrar={() => setEditando(null)} titulo="Editar cobro">
           <PagoForm
+            pacienteId={paciente.id}
             inicial={editando}
             guardando={actualizar.isPending}
             textoBoton="Guardar cambios"

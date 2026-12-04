@@ -15,7 +15,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { LudaCard } from "@/components/ui/luda-card";
 import { Modal } from "@/components/ui/modal";
-import { RedactarBoton } from "@/components/ui/redactar-boton";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useDraftState } from "@/hooks/use-form-draft";
@@ -341,11 +340,6 @@ function ModalEditarPlan({
             value={descripcion}
             onChange={(e) => setDescripcion(e.target.value)}
           />
-          <RedactarBoton
-            valor={descripcion}
-            contexto="Descripción de un plan de intervención clínica infantil"
-            onRedactado={setDescripcion}
-          />
         </div>
         <div className="flex justify-end gap-2 pt-1">
           <Button type="button" variant="ghost" onClick={onCerrar}>
@@ -569,11 +563,6 @@ function ModalEditarObjetivo({
             onChange={(e) => setDescripcion(e.target.value)}
             required
           />
-          <RedactarBoton
-            valor={descripcion}
-            contexto="Descripción de un objetivo de plan de intervención clínica infantil, debe ser concreto y medible"
-            onRedactado={setDescripcion}
-          />
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1.5">
@@ -718,11 +707,6 @@ function ModalAgregarObjetivo({
             placeholder="Ej. Leer palabras de 3 sílabas con 80% de precisión"
             required
           />
-          <RedactarBoton
-            valor={descripcion}
-            contexto="Descripción de un objetivo de plan de intervención clínica infantil, debe ser concreto y medible"
-            onRedactado={setDescripcion}
-          />
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1.5">
@@ -837,11 +821,6 @@ function ModalRegistrarAvance({
             value={nota}
             onChange={(e) => setNota(e.target.value)}
             placeholder="¿Qué se observó en esta sesión?"
-          />
-          <RedactarBoton
-            valor={nota}
-            contexto="Nota de avance de un objetivo de plan de intervención"
-            onRedactado={setNota}
           />
         </div>
         <div className="flex justify-end gap-2 pt-1">

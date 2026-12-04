@@ -50,7 +50,7 @@ const ROL_CLASE: Record<Rol, string> = {
 
 const ROL_DESCRIPCION: Record<Rol, string> = {
   admin: "Acceso total: finanzas, configuración, equipo y expedientes.",
-  psicologo: "Expedientes, agenda, notas clínicas, evaluaciones y planes.",
+  psicologo: "Expedientes, agenda, notas clínicas y planes.",
   recepcionista: "Agenda, pacientes y consentimientos. Sin datos clínicos.",
 };
 

@@ -334,46 +334,38 @@ export function useReagendarCita() {
   });
 }
 
+/** Qué pasó con el paquete del paciente al completar una cita. */
+export type ResultadoCompletarCita =
+  | "descontada"
+  | "ya_completada"
+  | "no_aplica"
+  | "sin_paquete"
+  | "paquete_agotado";
+
 /**
- * Cierra una cita como completada y genera un cobro pendiente ligado.
- * Devuelve nada; la nota de sesión se ofrece aparte en la UI.
+ * Cierra una cita como completada y descuenta 1 sesión del paquete vigente
+ * del paciente (no genera ningún cobro: se cobra por paquete). El descuento
+ * ocurre en la BD, así que completar dos veces no descuenta dos veces. La
+ * nota de sesión se ofrece aparte en la UI.
  */
 export function useCompletarCita() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({
       citaId,
-      pacienteId,
-      concepto,
     }: {
       citaId: string;
-      pacienteId: string | null;
-      concepto: string;
-    }): Promise<void> => {
+    }): Promise<ResultadoCompletarCita> => {
       const supabase = createClient();
-      const { error: e1 } = await supabase
-        .from("citas")
-        .update({ estatus: "completada" })
-        .eq("id", citaId);
-      if (e1) throw e1;
-
-      // Sin paciente ligado no hay a quién cobrarle (p. ej. entrevista sin
-      // registrar); se completa la cita y ya, sin intentar generar el cobro.
-      if (!pacienteId) return;
-
-      // El cobro se genera vía función SECURITY DEFINER: `pagos` es solo-admin
-      // por RLS, pero el equipo clínico puede disparar el cobro del sistema.
-      const { error: e2 } = await supabase.rpc("generar_cobro_cita", {
+      const { data, error } = await supabase.rpc("completar_cita", {
         p_cita_id: citaId,
-        p_paciente_id: pacienteId,
-        p_concepto: concepto,
       });
-      if (e2) throw e2;
+      if (error) throw error;
+      return data as ResultadoCompletarCita;
     },
     onSuccess: () => {
       invalidar(qc);
-      void qc.invalidateQueries({ queryKey: ["pagos"] });
-      void qc.invalidateQueries({ queryKey: ["cobranza"] });
+      void qc.invalidateQueries({ queryKey: ["paquetes"] });
       void qc.invalidateQueries({ queryKey: ["reportes"] });
     },
   });

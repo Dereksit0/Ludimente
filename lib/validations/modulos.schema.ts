@@ -45,18 +45,6 @@ export const itemInventarioSchema = z.object({
   cantidad: z.number({ invalid_type_error: "Cantidad inválida" }).min(0, "Cantidad inválida"),
 });
 
-export const recursoSchema = z
-  .object({
-    titulo: z.string().trim().min(1, "Escribe un título"),
-    edad_min: z.number().nullable().optional(),
-    edad_max: z.number().nullable().optional(),
-  })
-  .refine(
-    (d) => d.edad_min == null || d.edad_max == null || d.edad_max >= d.edad_min,
-    { message: "La edad máxima debe ser mayor o igual a la mínima", path: ["edad_max"] },
-  );
-
-/** Primer mensaje de error legible de un ZodError. */
 export function primerError(e: z.ZodError): string {
   return e.issues[0]?.message ?? "Revisa los datos del formulario";
 }

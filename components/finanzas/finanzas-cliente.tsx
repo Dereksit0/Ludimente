@@ -23,7 +23,6 @@ import { Label } from "@/components/ui/label";
 import { LudaCard } from "@/components/ui/luda-card";
 import { LudaStat } from "@/components/ui/luda-stat";
 import { Modal } from "@/components/ui/modal";
-import { RedactarBoton } from "@/components/ui/redactar-boton";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useDraftState } from "@/hooks/use-form-draft";
@@ -406,7 +405,6 @@ function ModalEditarGasto({
             value={notas}
             onChange={(e) => setNotas(e.target.value)}
           />
-          <RedactarBoton valor={notas} contexto="Nota de un gasto administrativo" onRedactado={setNotas} />
         </div>
         <div className="flex justify-end gap-2 pt-1">
           <Button type="button" variant="ghost" onClick={onCerrar}>
@@ -554,7 +552,6 @@ function ModalNuevoGasto({ onCerrar }: { onCerrar: () => void }) {
             value={notas}
             onChange={(e) => setNotas(e.target.value)}
           />
-          <RedactarBoton valor={notas} contexto="Nota de un gasto administrativo" onRedactado={setNotas} />
         </div>
         <div className="flex justify-end gap-2 pt-1">
           <Button type="button" variant="ghost" onClick={onCerrar}>

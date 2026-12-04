@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { terapeutasDe } from "@/lib/terapeutas";
 import { createClient } from "@/lib/supabase/client";
 
 export interface Terapeuta {
@@ -38,7 +39,7 @@ export function useTerapeutas() {
 
       const { data: pacientes } = await supabase
         .from("pacientes")
-        .select("psicologo_asignado_id, estatus");
+        .select("psicologo_asignado_id, terapeutas_compartidos, estatus");
 
       const inicioMes = new Date();
       inicioMes.setDate(1);
@@ -53,11 +54,10 @@ export function useTerapeutas() {
       const activosPorPsi = new Map<string, number>();
       const inactivos = new Set(["alta", "inactivo"]);
       for (const p of pacientes ?? []) {
-        if (!p.psicologo_asignado_id || inactivos.has(p.estatus)) continue;
-        activosPorPsi.set(
-          p.psicologo_asignado_id,
-          (activosPorPsi.get(p.psicologo_asignado_id) ?? 0) + 1,
-        );
+        if (inactivos.has(p.estatus)) continue;
+        for (const id of terapeutasDe(p)) {
+          activosPorPsi.set(id, (activosPorPsi.get(id) ?? 0) + 1);
+        }
       }
       const citasPorPsi = new Map<string, number>();
       for (const c of citas ?? []) {
@@ -109,6 +109,7 @@ export interface PacienteAsignacion {
   expediente: string;
   estatus: string;
   psicologo_asignado_id: string | null;
+  terapeutas_compartidos: string[];
 }
 
 export function usePacientesAsignacion() {
@@ -119,7 +120,7 @@ export function usePacientesAsignacion() {
       const { data, error } = await supabase
         .from("pacientes")
         .select(
-          "id, nombre, apellido_paterno, apellido_materno, numero_expediente, estatus, psicologo_asignado_id",
+          "id, nombre, apellido_paterno, apellido_materno, numero_expediente, estatus, psicologo_asignado_id, terapeutas_compartidos",
         )
         .order("nombre");
       if (error) throw error;
@@ -129,6 +130,7 @@ export function usePacientesAsignacion() {
         expediente: p.numero_expediente,
         estatus: p.estatus,
         psicologo_asignado_id: p.psicologo_asignado_id,
+        terapeutas_compartidos: p.terapeutas_compartidos ?? [],
       }));
     },
   });

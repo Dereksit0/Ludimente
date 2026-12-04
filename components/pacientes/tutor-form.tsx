@@ -7,7 +7,6 @@ import { useForm } from "react-hook-form";
 import { Campo } from "@/components/pacientes/form-nuevo-paciente/campo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { RedactarBoton } from "@/components/ui/redactar-boton";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useFormDraft } from "@/hooks/use-form-draft";
@@ -47,7 +46,6 @@ export function TutorForm({
     handleSubmit,
     watch,
     reset,
-    setValue,
     formState: { errors },
   } = useForm<TutorInput>({
     resolver: zodResolver(tutorSchema),
@@ -108,11 +106,6 @@ export function TutorForm({
 
       <Campo label="Notas">
         <Textarea {...register("notas")} />
-        <RedactarBoton
-          valor={watch("notas") ?? ""}
-          contexto="Notas sobre un tutor/padre de familia en el expediente del paciente"
-          onRedactado={(t) => setValue("notas", t, { shouldDirty: true })}
-        />
       </Campo>
 
       <div className="flex flex-wrap gap-4">

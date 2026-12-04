@@ -3,9 +3,8 @@
 import { useFormContext } from "react-hook-form";
 
 import { Campo } from "@/components/pacientes/form-nuevo-paciente/campo";
-import { SugerenciaPlanBoton } from "@/components/planes/sugerencia-plan-boton";
+import { SelectorCompartidos } from "@/components/pacientes/selector-compartidos";
 import { Input } from "@/components/ui/input";
-import { RedactarBoton } from "@/components/ui/redactar-boton";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { usePsicologos } from "@/hooks/use-perfiles";
@@ -20,7 +19,6 @@ export function PasoAsignacion() {
     formState: { errors },
   } = useFormContext<NuevoPacienteInput>();
   const { data: psicologos, isLoading } = usePsicologos();
-  const datos = watch();
 
   return (
     <div className="space-y-5">
@@ -66,36 +64,21 @@ export function PasoAsignacion() {
         </Campo>
       </div>
 
+      <Campo label="Compartir con otros terapeutas">
+        <SelectorCompartidos
+          valor={watch("terapeutas_compartidos") ?? []}
+          principalId={watch("psicologo_asignado_id")}
+          onChange={(ids) => setValue("terapeutas_compartidos", ids)}
+        />
+      </Campo>
+
       <Campo label="Notas generales" htmlFor="notas_generales">
         <Textarea
           id="notas_generales"
           placeholder="Observaciones iniciales, contexto, acuerdos…"
           {...register("notas_generales")}
         />
-        <RedactarBoton
-          valor={watch("notas_generales") ?? ""}
-          contexto="Notas generales al registrar un nuevo paciente"
-          onRedactado={(t) => setValue("notas_generales", t, { shouldDirty: true })}
-        />
       </Campo>
-
-      <div className="rounded-lg border border-luda-lila/15 bg-luda-lila-light/30 p-3">
-        <p className="mb-2 text-xs text-luda-gris-light">
-          Con los datos capturados en los pasos anteriores, la IA puede
-          proponer un borrador de plan de intervención (objetivos, sesiones y
-          precio estimado) antes de registrar al paciente.
-        </p>
-        <SugerenciaPlanBoton
-          datos={{
-            nombrePaciente: `${datos.nombre} ${datos.apellido_paterno}`.trim(),
-            fechaNacimiento: datos.fecha_nacimiento,
-            motivoConsulta: datos.motivo_consulta,
-            diagnosticoPrincipal: datos.diagnostico_principal,
-            diagnosticosSecundarios: datos.diagnosticos_secundarios,
-            informacionMedica: datos.informacion_medica,
-          }}
-        />
-      </div>
     </div>
   );
 }

@@ -30,6 +30,7 @@ import type { PacienteDetalle } from "@/hooks/use-pacientes";
 import {
   useAbonosPaquete,
   useActualizarPaquetePaciente,
+  useAlternarRenovacion,
   useAsignarPaquete,
   useCatalogoPaquetes,
   useDevolverSesion,
@@ -42,6 +43,16 @@ import {
   type PaquetePaciente,
 } from "@/hooks/use-paquetes";
 import { METODO_PAGO_OPCIONES } from "@/lib/catalogos";
+import { hoyISO } from "@/lib/fechas";
+import {
+  calcularPagosPeriodo,
+  corteDelPeriodo,
+  periodoDe,
+  ESTATUS_PAGO_PERIODO_CLASES,
+  ESTATUS_PAGO_PERIODO_LABEL,
+  MODALIDAD_PAGO_OPCIONES,
+  type ModalidadPago,
+} from "@/lib/paquetes";
 import type { MetodoPago } from "@/types/database.types";
 
 const mx = (n: number) =>
@@ -53,10 +64,31 @@ const metodoLabel = (v: string) =>
 const fechaCorta = (iso: string) =>
   format(new Date(iso), "d MMM yyyy", { locale: es });
 
+/** Fecha "solo día" (yyyy-mm-dd) legible, sin que la zona horaria la recorra. */
+const diaCorto = (iso: string) => fechaCorta(`${iso}T12:00:00`);
+
+/** Nombre del plan con sus sesiones, sin repetirlas si el nombre ya las trae. */
+function nombrePlan(p: { nombre: string; num_sesiones: number }) {
+  return /sesion/i.test(p.nombre) ? p.nombre : `${p.nombre} · ${p.num_sesiones} sesiones`;
+}
+
+/** Pagos del periodo del paquete (uno si es mensual, dos si es quincenal). */
+function pagosDe(pp: PaquetePaciente) {
+  const { inicio } = periodoDe(pp);
+  return calcularPagosPeriodo({
+    precio: Number(pp.precio_total),
+    abonado: pp.abonado,
+    modalidad: pp.modalidad,
+    fechaInicio: inicio,
+    fechaCorte: pp.fecha_corte,
+  });
+}
+
 export function PaquetesSection({ paciente }: { paciente: PacienteDetalle }) {
   const { data: catalogo = [] } = useCatalogoPaquetes();
   const { data: asignados = [] } = usePaquetesPaciente(paciente.id);
   const asignar = useAsignarPaquete(paciente.id);
+  const alternarRenovacion = useAlternarRenovacion(paciente.id);
   const usar = useUsarSesion(paciente.id);
   const devolver = useDevolverSesion(paciente.id);
   const eliminar = useEliminarPaquetePaciente(paciente.id);
@@ -64,6 +96,10 @@ export function PaquetesSection({ paciente }: { paciente: PacienteDetalle }) {
   const confirmar = useConfirm();
 
   const [sel, setSel] = useState("");
+  const [modalidadNueva, setModalidadNueva] = useState<ModalidadPago>("mensual");
+  const [inicioNuevo, setInicioNuevo] = useState(hoyISO());
+  const [finNuevo, setFinNuevo] = useState(() => corteDelPeriodo(hoyISO()));
+  const [renovarNuevo, setRenovarNuevo] = useState(true);
   const [editando, setEditando] = useState<PaquetePaciente | null>(null);
   const [abonando, setAbonando] = useState<PaquetePaciente | null>(null);
   const [verAbonos, setVerAbonos] = useState<string | null>(null);
@@ -73,8 +109,22 @@ export function PaquetesSection({ paciente }: { paciente: PacienteDetalle }) {
   async function onAsignar() {
     const paquete = catalogo.find((p) => p.id === sel);
     if (!paquete) return;
+    if (!inicioNuevo || !finNuevo) {
+      toast.error("Indica cuándo inicia y cuándo termina el paquete");
+      return;
+    }
+    if (finNuevo < inicioNuevo) {
+      toast.error("La fecha de término no puede ser antes del inicio");
+      return;
+    }
     try {
-      await asignar.mutateAsync(paquete);
+      await asignar.mutateAsync({
+        paquete,
+        modalidad: modalidadNueva,
+        fechaInicio: inicioNuevo,
+        fechaFin: finNuevo,
+        renovar: renovarNuevo,
+      });
       setSel("");
       toast.success("Paquete asignado");
     } catch {
@@ -120,7 +170,10 @@ export function PaquetesSection({ paciente }: { paciente: PacienteDetalle }) {
   }
 
   function abrirAbono(pp: PaquetePaciente) {
-    setMontoAbono(Math.max(pp.saldo, 0).toFixed(2));
+    // Sugerir lo que falta del primer pago del periodo que aún no está liquidado.
+    const pendiente = pagosDe(pp).find((p) => p.estatus !== "pagado");
+    const sugerido = pendiente ? pendiente.monto - pendiente.cubierto : pp.saldo;
+    setMontoAbono(Math.max(Math.min(sugerido, pp.saldo), 0).toFixed(2));
     setMetodoAbono("efectivo");
     setAbonando(pp);
   }
@@ -156,23 +209,88 @@ export function PaquetesSection({ paciente }: { paciente: PacienteDetalle }) {
         <Package className="h-4 w-4 text-luda-lila-dark" /> Paquetes de sesiones
       </h3>
 
-      <div className="flex flex-wrap items-center gap-2">
-        <Select
-          value={sel}
-          onChange={(e) => setSel(e.target.value)}
-          className="h-9 w-auto text-xs"
-        >
-          <option value="">Elegir paquete…</option>
-          {catalogo.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.nombre} · {p.num_sesiones} sesiones · {mx(p.precio)}
-            </option>
-          ))}
-        </Select>
+      <div className="flex flex-wrap items-end gap-2">
+        <div className="space-y-1">
+          <Label htmlFor="pq-asignar" className="text-xs">
+            Plan
+          </Label>
+          <Select
+            id="pq-asignar"
+            value={sel}
+            onChange={(e) => setSel(e.target.value)}
+            className="h-9 w-auto text-xs"
+          >
+            <option value="">Elegir plan…</option>
+            {catalogo.map((p) => (
+              <option key={p.id} value={p.id}>
+                {nombrePlan(p)} · {mx(p.precio)}
+              </option>
+            ))}
+          </Select>
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="pq-modalidad" className="text-xs">
+            Forma de pago
+          </Label>
+          <Select
+            id="pq-modalidad"
+            value={modalidadNueva}
+            onChange={(e) => setModalidadNueva(e.target.value as ModalidadPago)}
+            className="h-9 w-auto text-xs"
+          >
+            {MODALIDAD_PAGO_OPCIONES.map((m) => (
+              <option key={m.value} value={m.value}>
+                {m.label}
+              </option>
+            ))}
+          </Select>
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="pq-inicio" className="text-xs">
+            Inicia el
+          </Label>
+          <Input
+            id="pq-inicio"
+            type="date"
+            value={inicioNuevo}
+            onChange={(e) => {
+              setInicioNuevo(e.target.value);
+              if (e.target.value) setFinNuevo(corteDelPeriodo(e.target.value));
+            }}
+            className="h-9 w-auto text-xs"
+          />
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="pq-fin" className="text-xs">
+            Termina el
+          </Label>
+          <Input
+            id="pq-fin"
+            type="date"
+            min={inicioNuevo}
+            value={finNuevo}
+            onChange={(e) => setFinNuevo(e.target.value)}
+            className="h-9 w-auto text-xs"
+          />
+        </div>
         <Button size="sm" onClick={onAsignar} disabled={!sel || asignar.isPending}>
           <Plus className="h-4 w-4" /> Asignar
         </Button>
       </div>
+      <label className="flex cursor-pointer items-center gap-2 text-xs text-luda-gris">
+        <input
+          type="checkbox"
+          checked={renovarNuevo}
+          onChange={(e) => setRenovarNuevo(e.target.checked)}
+          className="h-4 w-4 accent-luda-lila"
+        />
+        Se renueva cada mes (se generan solos el periodo, las sesiones y los pagos)
+      </label>
+      {sel && inicioNuevo && finNuevo && (
+        <p className="text-xs text-luda-gris-light">
+          El periodo corre del {diaCorto(inicioNuevo)} al {diaCorto(finNuevo)}.
+        </p>
+      )}
 
       {asignados.length === 0 ? (
         <p className="text-sm text-luda-gris-light">
@@ -180,18 +298,37 @@ export function PaquetesSection({ paciente }: { paciente: PacienteDetalle }) {
         </p>
       ) : (
         <div className="space-y-2">
-          {asignados.map((pp) => {
+          {asignados.map((pp, idx) => {
             const restantes = pp.sesiones_totales - pp.sesiones_usadas;
             const abierto = verAbonos === pp.id;
+            const pagos = pagosDe(pp);
+            const periodoVencido = periodoDe(pp).fin < hoyISO();
             return (
               <div key={pp.id} className="rounded-xl bg-luda-fondo p-3">
                 <div className="flex flex-wrap items-center gap-3">
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-bold text-luda-gris">{pp.nombre}</p>
                     <p className="text-xs text-luda-gris-light">
-                      Paquete de {pp.sesiones_totales} sesiones · Precio{" "}
-                      {mx(Number(pp.precio_total))} · Abonado {mx(pp.abonado)}
-                      {pp.fecha ? ` · ${fechaCorta(`${pp.fecha}T12:00:00`)}` : ""}
+                      {pp.sesiones_totales} sesiones ·{" "}
+                      {mx(Number(pp.precio_total))} ·{" "}
+                      {pp.modalidad === "quincenal"
+                        ? "Pago quincenal (2 pagos)"
+                        : "Pago mensual"}{" "}
+                      · Abonado {mx(pp.abonado)}
+                    </p>
+                    {pp.renovacion_automatica && (
+                      <p className="text-xs font-semibold text-luda-lila-dark">
+                        Se renueva cada mes
+                      </p>
+                    )}
+                    <p className="text-xs text-luda-gris-light">
+                      Inicia el {diaCorto(periodoDe(pp).inicio)} · Termina el{" "}
+                      {diaCorto(periodoDe(pp).fin)}
+                      {periodoVencido && (
+                        <span className="ml-1 font-semibold text-red-500">
+                          · Periodo terminado
+                        </span>
+                      )}
                     </p>
                     {pp.notas && (
                       <p className="mt-0.5 text-xs italic text-luda-gris-light">
@@ -208,6 +345,38 @@ export function PaquetesSection({ paciente }: { paciente: PacienteDetalle }) {
                   >
                     {pp.saldo <= 0 ? "Liquidado" : `Saldo ${mx(pp.saldo)}`}
                   </span>
+                </div>
+
+                <div className="mt-2 space-y-1 rounded-lg bg-white/70 p-3">
+                  <p className="text-xs font-bold text-luda-gris">
+                    Pagos del periodo
+                  </p>
+                  {pagos.map((p) => (
+                    <div
+                      key={p.numero}
+                      className="flex flex-wrap items-center gap-2 text-xs"
+                    >
+                      <span className="font-semibold text-luda-gris">
+                        {pagos.length > 1
+                          ? `Pago ${p.numero} de ${pagos.length}`
+                          : "Pago único"}
+                      </span>
+                      <span className="text-luda-gris">{mx(p.monto)}</span>
+                      <span className="text-luda-gris-light">
+                        · vence {diaCorto(p.vence)}
+                      </span>
+                      {p.estatus === "parcial" && (
+                        <span className="text-luda-gris-light">
+                          (abonado {mx(p.cubierto)})
+                        </span>
+                      )}
+                      <span
+                        className={`ml-auto rounded-full px-2 py-0.5 font-semibold ${ESTATUS_PAGO_PERIODO_CLASES[p.estatus]}`}
+                      >
+                        {ESTATUS_PAGO_PERIODO_LABEL[p.estatus]}
+                      </span>
+                    </div>
+                  ))}
                 </div>
 
                 <div className="mt-2 rounded-lg bg-white/70 p-3">
@@ -233,8 +402,8 @@ export function PaquetesSection({ paciente }: { paciente: PacienteDetalle }) {
                     valor={(pp.sesiones_usadas / pp.sesiones_totales) * 100}
                   />
                   <p className="mt-2 text-xs text-luda-gris-light">
-                    Cada vez que el paciente asiste, marca la sesión: se
-                    descuenta una del paquete.
+                    Al completar una cita en la Agenda se descuenta una sesión
+                    sola. Aquí puedes ajustarlo a mano si hace falta.
                   </p>
                   <div className="mt-2 flex flex-wrap items-center gap-2">
                     <Button
@@ -286,6 +455,22 @@ export function PaquetesSection({ paciente }: { paciente: PacienteDetalle }) {
                         <ChevronDown className="h-4 w-4" />
                       )}
                       Ver abonos ({mx(pp.abonado)})
+                    </Button>
+                  )}
+                  {/* Solo el periodo más reciente se puede renovar o dejar de renovar. */}
+                  {idx === 0 && (pp.renovacion_automatica || periodoVencido) && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={alternarRenovacion.isPending}
+                      onClick={() =>
+                        alternarRenovacion.mutate({
+                          id: pp.id,
+                          renovar: !pp.renovacion_automatica,
+                        })
+                      }
+                    >
+                      {pp.renovacion_automatica ? "Dejar de renovar" : "Renovar cada mes"}
                     </Button>
                   )}
                   <div className="ml-auto flex items-center gap-1">
@@ -413,13 +598,19 @@ function ListaAbonos({
           <span className="font-semibold text-luda-gris">{mx(Number(a.monto))}</span>
           <span className="text-luda-gris-light">{metodoLabel(a.metodo_pago)}</span>
           <span className="text-luda-gris-light">{fechaCorta(a.fecha)}</span>
-          <button
-            onClick={() => borrar(a)}
-            aria-label="Eliminar abono"
-            className="ml-auto rounded-lg p-1.5 text-luda-gris-light hover:bg-red-50 hover:text-red-500"
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-          </button>
+          {a.pago_id ? (
+            <span className="ml-auto text-luda-gris-light">
+              Viene de un cobro (se edita en Pagos)
+            </span>
+          ) : (
+            <button
+              onClick={() => borrar(a)}
+              aria-label="Eliminar abono"
+              className="ml-auto rounded-lg p-1.5 text-luda-gris-light hover:bg-red-50 hover:text-red-500"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          )}
         </div>
       ))}
     </div>
@@ -441,7 +632,10 @@ function ModalEditarPaquete({
   const [totales, setTotales] = useState(String(paquete.sesiones_totales));
   const [usadas, setUsadas] = useState(String(paquete.sesiones_usadas));
   const [precio, setPrecio] = useState(String(Number(paquete.precio_total)));
-  const [fecha, setFecha] = useState(paquete.fecha ?? "");
+  const { inicio: inicioOriginal, fin: finOriginal } = periodoDe(paquete);
+  const [modalidad, setModalidad] = useState<ModalidadPago>(paquete.modalidad);
+  const [inicio, setInicio] = useState(inicioOriginal);
+  const [corte, setCorte] = useState(finOriginal);
   const [notas, setNotas] = useState(paquete.notas ?? "");
 
   const nTotales = Number(totales);
@@ -472,6 +666,14 @@ function ModalEditarPaquete({
       toast.error("Precio inválido");
       return;
     }
+    if (!inicio || !corte) {
+      toast.error("Indica cuándo inicia y cuándo termina el paquete");
+      return;
+    }
+    if (corte < inicio) {
+      toast.error("La fecha de término no puede ser antes del inicio");
+      return;
+    }
     try {
       await actualizar.mutateAsync({
         id: paquete.id,
@@ -479,7 +681,9 @@ function ModalEditarPaquete({
         sesiones_totales: nTotales,
         sesiones_usadas: nUsadas,
         precio_total: nPrecio,
-        fecha: fecha || null,
+        modalidad,
+        fecha_inicio: inicio,
+        fecha_corte: corte,
         notas: notas.trim() || null,
       });
       toast.success("Paquete actualizado");
@@ -546,12 +750,38 @@ function ModalEditarPaquete({
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="pq-fecha">Fecha del paquete</Label>
+            <Label htmlFor="pq-modalidad-ed">Forma de pago</Label>
+            <Select
+              id="pq-modalidad-ed"
+              value={modalidad}
+              onChange={(e) => setModalidad(e.target.value as ModalidadPago)}
+            >
+              {MODALIDAD_PAGO_OPCIONES.map((m) => (
+                <option key={m.value} value={m.value}>
+                  {m.label}
+                </option>
+              ))}
+            </Select>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="pq-inicio-ed">Inicia el</Label>
             <Input
-              id="pq-fecha"
+              id="pq-inicio-ed"
               type="date"
-              value={fecha}
-              onChange={(e) => setFecha(e.target.value)}
+              value={inicio}
+              onChange={(e) => {
+                setInicio(e.target.value);
+                if (e.target.value) setCorte(corteDelPeriodo(e.target.value));
+              }}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="pq-corte-ed">Termina el</Label>
+            <Input
+              id="pq-corte-ed"
+              type="date"
+              value={corte}
+              onChange={(e) => setCorte(e.target.value)}
             />
           </div>
         </div>
