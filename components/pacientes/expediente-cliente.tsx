@@ -15,6 +15,7 @@ import { PaquetesSection } from "@/components/pacientes/paquetes-section";
 import { PagosTab } from "@/components/pacientes/tabs/pagos-tab";
 import { PlanTab } from "@/components/pacientes/tabs/plan-tab";
 import { PortalTab } from "@/components/pacientes/tabs/portal-tab";
+import { PruebasTab } from "@/components/pacientes/tabs/pruebas-tab";
 import { ProgresoTab } from "@/components/pacientes/tabs/progreso-tab";
 import { SesionesTab } from "@/components/pacientes/tabs/sesiones-tab";
 import { TimelineTab } from "@/components/pacientes/tabs/timeline-tab";
@@ -76,6 +77,7 @@ export function ExpedienteCliente({ id }: { id: string }) {
             <TabsTrigger value="timeline">Línea de tiempo</TabsTrigger>
             <TabsTrigger value="tutores">Tutores</TabsTrigger>
             {esClinico && <TabsTrigger value="entrevista">Entrevista</TabsTrigger>}
+            {esClinico && <TabsTrigger value="pruebas">Pruebas</TabsTrigger>}
             {esClinico && <TabsTrigger value="informe">Informe</TabsTrigger>}
             <TabsTrigger value="citas">Citas</TabsTrigger>
             <TabsTrigger value="sesiones">Sesiones</TabsTrigger>
@@ -100,6 +102,11 @@ export function ExpedienteCliente({ id }: { id: string }) {
           {esClinico && (
             <TabsContent value="entrevista">
               <EntrevistaTab key={paciente.id} paciente={paciente} />
+            </TabsContent>
+          )}
+          {esClinico && (
+            <TabsContent value="pruebas">
+              <PruebasTab key={paciente.id} paciente={paciente} />
             </TabsContent>
           )}
           {esClinico && (

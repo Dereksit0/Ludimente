@@ -332,23 +332,71 @@ export interface Database {
       entrevistas_iniciales: {
         Row: {
           id: string;
-          paciente_id: string;
+          /** null = entrevista aún sin asignar a un expediente (migración 051). */
+          paciente_id: string | null;
           datos: Json;
           estatus: "borrador" | "por_revisar" | "completa";
           firma_informante: string | null;
+          asignada_at: string | null;
           created_by: string | null;
         } & Timestamps;
         Insert: {
           id?: string;
-          paciente_id: string;
+          paciente_id?: string | null;
           datos?: Json;
           estatus?: "borrador" | "por_revisar" | "completa";
           firma_informante?: string | null;
+          asignada_at?: string | null;
           created_by?: string | null;
         };
         Update: Partial<
           Database["public"]["Tables"]["entrevistas_iniciales"]["Insert"]
         >;
+        Relationships: [];
+      };
+      pruebas_aplicadas: {
+        Row: {
+          id: string;
+          paciente_id: string;
+          prueba: "plon_r";
+          fecha_aplicacion: string;
+          aplicador: string | null;
+          datos: Json;
+          observaciones: string | null;
+          created_by: string | null;
+        } & Timestamps;
+        Insert: {
+          id?: string;
+          paciente_id: string;
+          prueba: "plon_r";
+          fecha_aplicacion?: string;
+          aplicador?: string | null;
+          datos?: Json;
+          observaciones?: string | null;
+          created_by?: string | null;
+        };
+        Update: Partial<Database["public"]["Tables"]["pruebas_aplicadas"]["Insert"]>;
+        Relationships: [];
+      };
+      pruebas_baremos: {
+        Row: {
+          prueba: "plon_r";
+          edad: number;
+          area: "fonologia" | "morfologia_sintaxis" | "contenido" | "uso" | "total";
+          max_puntos: number | null;
+          corte_retraso: number | null;
+          corte_mejorar: number | null;
+          updated_at: string | null;
+        };
+        Insert: {
+          prueba: "plon_r";
+          edad: number;
+          area: "fonologia" | "morfologia_sintaxis" | "contenido" | "uso" | "total";
+          max_puntos?: number | null;
+          corte_retraso?: number | null;
+          corte_mejorar?: number | null;
+        };
+        Update: Partial<Database["public"]["Tables"]["pruebas_baremos"]["Insert"]>;
         Relationships: [];
       };
       informes_psicopedagogicos: {

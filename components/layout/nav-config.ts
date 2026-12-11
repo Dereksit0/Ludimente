@@ -2,6 +2,7 @@ import {
   BookMarked,
   Boxes,
   Calendar,
+  ClipboardList,
   FileBarChart,
   FileSignature,
   FileText,
@@ -51,6 +52,19 @@ export const NAV_ITEMS: NavItem[] = [
     icon: Calendar,
     mobile: true,
     keywords: ["citas", "calendario", "horario"],
+  },
+  {
+    href: "/entrevistas",
+    label: "Entrevistas",
+    icon: ClipboardList,
+    roles: ["admin", "psicologo"],
+    keywords: [
+      "entrevista inicial",
+      "entrevista a padres",
+      "sin paciente",
+      "primera cita",
+      "anamnesis",
+    ],
   },
   {
     href: "/formatos",

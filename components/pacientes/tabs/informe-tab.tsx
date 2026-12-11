@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import { AlertTriangle, Check, FileText, Plus, Printer, RefreshCw, Trash2 } from "lucide-react";
+import { AlertTriangle, Check, ClipboardCheck, FileText, Plus, Printer, RefreshCw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { useConfirm } from "@/components/ui/confirm-dialog";
@@ -33,6 +33,13 @@ import {
   type Diferencia,
 } from "@/lib/informe/verificacion";
 import { imprimirInforme } from "@/lib/print-informe";
+import { useBaremosPlonR, usePruebasPaciente } from "@/hooks/use-pruebas";
+import {
+  agregarSinRepetir,
+  filaInstrumento,
+  filasResultados,
+  resultadosPlonR,
+} from "@/lib/pruebas/plon-r";
 
 const ESPERA_AUTOGUARDADO_MS = 1500;
 
@@ -64,6 +71,8 @@ export function InformeTab({ paciente }: { paciente: PacienteDetalle }) {
   const { data: config } = useConfiguracion();
   const guardar = useGuardarInforme();
   const confirmar = useConfirm();
+  const { data: pruebas } = usePruebasPaciente(paciente.id);
+  const { data: baremos } = useBaremosPlonR();
 
   const [secciones, setSecciones] = useState<SeccionInforme[]>([]);
   const [evaluadoras, setEvaluadoras] = useState<string[]>(["", ""]);
@@ -172,6 +181,40 @@ export function InformeTab({ paciente }: { paciente: PacienteDetalle }) {
       ),
     );
     setEstado("pendiente");
+  }
+
+  /**
+   * Lleva al informe lo que salió de las pruebas aplicadas: un renglón en
+   * «Instrumentos» y uno por área en «Resumen de resultados». No repite lo que
+   * ya está y no toca lo que la terapeuta haya escrito.
+   */
+  function traerResultadosDePruebas() {
+    const aplicaciones = (pruebas ?? [])
+      .map((p) => ({
+        fechaAplicacion: p.fechaAplicacion,
+        resultado: resultadosPlonR(p.datos, baremos ?? []),
+      }))
+      .filter((a) => a.resultado.hayCaptura);
+    if (aplicaciones.length === 0) {
+      toast.info("No hay pruebas con puntuaciones. Captúralas en la pestaña Pruebas.");
+      return;
+    }
+    setSecciones((prev) =>
+      prev.map((s) => {
+        if (!s.tabla) return s;
+        if (s.id === "instrumentos") {
+          const nuevas = aplicaciones.map((a) => filaInstrumento(a, fechaLargaES));
+          return { ...s, tabla: { ...s.tabla, filas: agregarSinRepetir(s.tabla.filas, nuevas) } };
+        }
+        if (s.id === "resultados_areas") {
+          const nuevas = aplicaciones.flatMap((a) => filasResultados(a));
+          return { ...s, tabla: { ...s.tabla, filas: agregarSinRepetir(s.tabla.filas, nuevas) } };
+        }
+        return s;
+      }),
+    );
+    setEstado("pendiente");
+    toast.success("Resultados de las pruebas agregados al informe");
   }
 
   function cambiarEvaluadora(i: number, nombre: string) {
@@ -553,9 +596,16 @@ export function InformeTab({ paciente }: { paciente: PacienteDetalle }) {
                     </div>
                   </div>
                 ))}
-                <Button type="button" size="sm" variant="outline" onClick={() => agregarFila(s.id)}>
-                  <Plus className="h-4 w-4" /> Agregar renglón
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button type="button" size="sm" variant="outline" onClick={() => agregarFila(s.id)}>
+                    <Plus className="h-4 w-4" /> Agregar renglón
+                  </Button>
+                  {(s.id === "instrumentos" || s.id === "resultados_areas") && (
+                    <Button type="button" size="sm" variant="outline" onClick={traerResultadosDePruebas}>
+                      <ClipboardCheck className="h-4 w-4" /> Traer resultados de las pruebas
+                    </Button>
+                  )}
+                </div>
               </div>
             )}
             {s.tabla && !TABLAS_EDITABLES[s.id] && s.tabla.filas.length > 0 && (
