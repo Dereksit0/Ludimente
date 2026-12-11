@@ -41,6 +41,11 @@ export interface GuardarInformeInput {
   estatus?: "borrador" | "final";
   /** Compartir con la familia en el portal (solo con el informe final). */
   compartido?: boolean;
+  /**
+   * Sello de origen: de qué entrevista se generó el borrador. Solo se manda al
+   * generar o regenerar; el autoguardado no lo toca.
+   */
+  origen?: { entrevistaId: string; entrevistaActualizadaAt: string | null };
 }
 
 /** Crea o actualiza el informe del paciente (uno por paciente). */
@@ -53,18 +58,34 @@ export function useGuardarInforme() {
       evaluadoras,
       estatus,
       compartido,
+      origen,
     }: GuardarInformeInput): Promise<void> => {
       const supabase = createClient();
-      const { error } = await supabase.from("informes_psicopedagogicos").upsert(
-        {
-          paciente_id: pacienteId,
-          secciones: secciones as unknown as Json,
-          evaluadoras,
-          ...(estatus ? { estatus } : {}),
-          ...(compartido !== undefined ? { compartido_portal: compartido } : {}),
-        },
-        { onConflict: "paciente_id" },
-      );
+      const fila = {
+        paciente_id: pacienteId,
+        secciones: secciones as unknown as Json,
+        evaluadoras,
+        ...(estatus ? { estatus } : {}),
+        ...(compartido !== undefined ? { compartido_portal: compartido } : {}),
+      };
+      const guardarFila = (extra: object) =>
+        supabase
+          .from("informes_psicopedagogicos")
+          .upsert({ ...fila, ...extra }, { onConflict: "paciente_id" });
+
+      const sello = origen
+        ? {
+            entrevista_id: origen.entrevistaId,
+            entrevista_actualizada_at: origen.entrevistaActualizadaAt,
+          }
+        : {};
+      let { error } = await guardarFila(sello);
+
+      // Si la migración 050 aún no se aplicó en la base, las columnas del sello
+      // no existen: se guarda el informe sin sello en lugar de fallar.
+      if (error && origen && /entrevista_(id|actualizada_at)/.test(error.message ?? "")) {
+        ({ error } = await guardarFila({}));
+      }
       if (error) throw error;
     },
     onSuccess: (_d, { pacienteId }) =>

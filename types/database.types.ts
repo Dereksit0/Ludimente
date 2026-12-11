@@ -359,6 +359,10 @@ export interface Database {
           evaluadoras: string[];
           compartido_portal: boolean;
           estatus: "borrador" | "final";
+          /** Entrevista de la que se generó el borrador (migración 050). */
+          entrevista_id: string | null;
+          /** `updated_at` de esa entrevista al generar el borrador. */
+          entrevista_actualizada_at: string | null;
           created_by: string | null;
         } & Timestamps;
         Insert: {
@@ -368,6 +372,8 @@ export interface Database {
           evaluadoras?: string[];
           compartido_portal?: boolean;
           estatus?: "borrador" | "final";
+          entrevista_id?: string | null;
+          entrevista_actualizada_at?: string | null;
           created_by?: string | null;
         };
         Update: Partial<

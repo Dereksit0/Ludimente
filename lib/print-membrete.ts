@@ -212,6 +212,9 @@ export const MEMBRETE_CSS = `
   .lm-pie-item{display:flex;align-items:center;gap:5px;color:#fff;font-size:9px;
                padding:0 11px;border-right:1px solid rgba(255,255,255,.5);white-space:nowrap}
   .lm-pie-item:last-child{border-right:0}
+  .lm-numero{position:absolute;left:${HOJA.margenLateral};right:${HOJA.margenLateral};bottom:16.5mm;
+             display:flex;justify-content:space-between;gap:10px;font-size:8.5px;
+             color:#8b7fa0;letter-spacing:.2px}
   .lm-area{position:absolute;left:${HOJA.margenLateral};right:${HOJA.margenLateral};
            top:${HOJA.margenSuperior};bottom:${HOJA.margenInferior};overflow:hidden}
 
@@ -246,10 +249,13 @@ export const MEMBRETE_CSS = `
  * contenido en hojas membretadas y manda a imprimir. Si algo falla, imprime el
  * contenido en una sola hoja en lugar de dejar la ventana vacía.
  */
-function scriptPaginador(fondo: string) {
+function scriptPaginador(fondo: string, pie?: string) {
+  // `<` se escapa para que nada escrito por el usuario cierre el <script>.
+  const seguro = (v: unknown) => JSON.stringify(v).replace(/</g, "\\u003c");
   return `
 (function(){
-  var FONDO = ${JSON.stringify(fondo)};
+  var FONDO = ${seguro(fondo)};
+  var PIE = ${seguro(pie ?? null)};
   var doc = document.getElementById('lm-doc');
   var fuente = document.getElementById('lm-fuente');
   var area = null;
@@ -371,6 +377,30 @@ function scriptPaginador(fondo: string) {
     }
   }
 
+  // Pie "Página X de Y" y números de página del índice (solo si se pidió pie).
+  if (PIE !== null){
+    try{
+      var hojas = [].slice.call(doc.querySelectorAll('.lm-hoja'));
+      hojas.forEach(function(h, i){
+        if (!h.querySelector('.lm-area')) return;
+        var n = document.createElement('div');
+        n.className = 'lm-numero';
+        var izq = document.createElement('span');
+        izq.textContent = PIE;
+        var der = document.createElement('span');
+        der.textContent = 'Página ' + (i + 1) + ' de ' + hojas.length;
+        n.appendChild(izq);
+        n.appendChild(der);
+        h.appendChild(n);
+      });
+      [].forEach.call(doc.querySelectorAll('[data-toc]'), function(el){
+        var hoja = el.closest('.lm-hoja');
+        var dest = doc.querySelector('[data-pag="' + el.getAttribute('data-toc') + '"]');
+        if (hoja && dest) dest.textContent = String(hojas.indexOf(hoja) + 1);
+      });
+    }catch(e){}
+  }
+
   // Imprimir sólo cuando el logo y la hoja membretada ya cargaron.
   var imgs = [].slice.call(document.images).filter(function(i){ return !i.complete; });
   if (!imgs.length){ window.print(); return; }
@@ -396,6 +426,11 @@ export function abrirDocumentoMembretado(opts: {
   extraCss?: string;
   /** Portada de informe a imprimir como hoja 1 (ver lib/print-portada). */
   portadaHtml?: string;
+  /**
+   * Texto del pie de página ("Documento confidencial · …"). Si se da, cada
+   * hoja lleva el pie con "Página X de Y" y se numera el índice del informe.
+   */
+  pie?: string;
 }) {
   const html = `<!doctype html><html lang="es"><head><meta charset="utf-8">
 <title>${esc(opts.titulo)}</title>
@@ -404,7 +439,7 @@ export function abrirDocumentoMembretado(opts: {
 ${opts.portadaHtml ? `<template id="lm-portada">${opts.portadaHtml}</template>` : ""}
 <div id="lm-fuente">${opts.bodyHtml}</div>
 <div id="lm-doc"></div>
-<script>${scriptPaginador(fondoHojaHtml(opts.config))}</script>
+<script>${scriptPaginador(fondoHojaHtml(opts.config), opts.pie)}</script>
 </body></html>`;
 
   abrirVentanaImpresion(html);

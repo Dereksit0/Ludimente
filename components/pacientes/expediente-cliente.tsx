@@ -99,12 +99,12 @@ export function ExpedienteCliente({ id }: { id: string }) {
           </TabsContent>
           {esClinico && (
             <TabsContent value="entrevista">
-              <EntrevistaTab paciente={paciente} />
+              <EntrevistaTab key={paciente.id} paciente={paciente} />
             </TabsContent>
           )}
           {esClinico && (
             <TabsContent value="informe">
-              <InformeTab paciente={paciente} />
+              <InformeTab key={paciente.id} paciente={paciente} />
             </TabsContent>
           )}
           <TabsContent value="citas">
