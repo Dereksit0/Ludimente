@@ -1,21 +1,23 @@
 import type { Metadata, Viewport } from "next";
-import { Fredoka, Nunito } from "next/font/google";
+import localFont from "next/font/local";
 
 import { Providers } from "@/components/providers";
 
 import "./globals.css";
 
+// Las fuentes viven en app/fonts (subconjunto latino, licencia SIL OFL) para que
+// compilar no dependa de descargarlas de Google Fonts.
 // Fredoka cubre el rol de "Fredoka One" (display) del brief.
-const fredoka = Fredoka({
-  subsets: ["latin"],
-  weight: ["500", "600", "700"],
+const fredoka = localFont({
+  src: "./fonts/fredoka-latin.woff2",
+  weight: "500 700",
   variable: "--font-fredoka",
   display: "swap",
 });
 
-const nunito = Nunito({
-  subsets: ["latin"],
-  weight: ["400", "600", "700"],
+const nunito = localFont({
+  src: "./fonts/nunito-latin.woff2",
+  weight: "400 700",
   variable: "--font-nunito",
   display: "swap",
 });
